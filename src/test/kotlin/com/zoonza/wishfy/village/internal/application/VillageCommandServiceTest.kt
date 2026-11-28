@@ -1,6 +1,8 @@
 package com.zoonza.wishfy.village.internal.application
 
 import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.village.internal.application.dto.JoinVillageCommand
+import com.zoonza.wishfy.village.internal.application.dto.LeaveVillageCommand
 import com.zoonza.wishfy.village.internal.domain.VillageErrorCode
 import com.zoonza.wishfy.village.internal.domain.VillageName
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
@@ -8,6 +10,7 @@ import com.zoonza.wishfy.village.internal.fixture.CreateVillageCommandFixture.cr
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -21,6 +24,8 @@ class VillageCommandServiceTest {
         villageRepository = FakeVillageRepository()
         villageCommandService = VillageCommandService(villageRepository)
     }
+
+    // ---------- 마을 생성 ----------
 
     @Test
     fun `마을을 생성하면 마을이 저장된다`() {
@@ -80,5 +85,69 @@ class VillageCommandServiceTest {
         }
 
         villageRepository.count() shouldBe 0
+    }
+
+    // ---------- 마을 참여 ----------
+
+    @Test
+    fun `마을에 참여하면 주민으로 추가된다`() {
+        villageRepository.save(village(id = 1L, ownerId = 1L))
+
+        villageCommandService.join(JoinVillageCommand(villageId = 1L, memberId = 2L))
+
+        villageRepository.findById(1L).shouldNotBeNull()
+            .residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
+    }
+
+    @Test
+    fun `존재하지 않는 마을에는 참여할 수 없다`() {
+        val exception = shouldThrow<BusinessException> {
+            villageCommandService.join(JoinVillageCommand(villageId = 999L, memberId = 2L))
+        }
+
+        exception.errorCode shouldBe VillageErrorCode.NOT_FOUND
+    }
+
+    @Test
+    fun `정원이 찬 마을에는 참여할 수 없다`() {
+        villageRepository.save(village(id = 1L, ownerId = 1L, residentIds = listOf(1L, 2L, 3L, 4L, 5L)))
+
+        val exception = shouldThrow<BusinessException> {
+            villageCommandService.join(JoinVillageCommand(villageId = 1L, memberId = 6L))
+        }
+
+        exception.errorCode shouldBe VillageErrorCode.RESIDENT_LIMIT_REACHED
+    }
+
+    // ---------- 마을 나가기 ----------
+
+    @Test
+    fun `마을을 나가면 주민 목록에서 빠진다`() {
+        villageRepository.save(village(id = 1L, ownerId = 1L, residentIds = listOf(1L, 2L)))
+
+        villageCommandService.leave(LeaveVillageCommand(villageId = 1L, memberId = 2L))
+
+        villageRepository.findById(1L).shouldNotBeNull()
+            .residents.map { it.memberId } shouldContainExactly listOf(1L)
+    }
+
+    @Test
+    fun `존재하지 않는 마을은 나갈 수 없다`() {
+        val exception = shouldThrow<BusinessException> {
+            villageCommandService.leave(LeaveVillageCommand(villageId = 999L, memberId = 2L))
+        }
+
+        exception.errorCode shouldBe VillageErrorCode.NOT_FOUND
+    }
+
+    @Test
+    fun `촌장은 마을을 나갈 수 없다`() {
+        villageRepository.save(village(id = 1L, ownerId = 1L, residentIds = listOf(1L, 2L)))
+
+        val exception = shouldThrow<BusinessException> {
+            villageCommandService.leave(LeaveVillageCommand(villageId = 1L, memberId = 1L))
+        }
+
+        exception.errorCode shouldBe VillageErrorCode.OWNER_CANNOT_LEAVE
     }
 }

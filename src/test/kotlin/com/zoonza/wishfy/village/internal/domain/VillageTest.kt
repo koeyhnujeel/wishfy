@@ -62,10 +62,10 @@ class VillageTest {
         exception.errorCode shouldBe VillageErrorCode.CREATION_LIMIT_REACHED
     }
 
-    // ---------- 주민 추가 ----------
+    // ---------- 마을 참여 ----------
 
     @Test
-    fun `주민을 추가하면 마을의 주민이 된다`() {
+    fun `마을에 참여하면 주민이 된다`() {
         val village = village(ownerId = 1L)
 
         village.join(memberId = 2L, joinedAt = joinedAt)
@@ -74,7 +74,7 @@ class VillageTest {
     }
 
     @Test
-    fun `주민을 추가하면 참여 시각이 기록되고 마을의 수정 시각도 같은 시각으로 갱신된다`() {
+    fun `마을에 참여하면 참여 시각이 기록되고 마을의 수정 시각도 같은 시각으로 갱신된다`() {
         val village = village(ownerId = 1L)
 
         village.join(memberId = 2L, joinedAt = joinedAt)
@@ -84,7 +84,7 @@ class VillageTest {
     }
 
     @Test
-    fun `이미 주민인 회원은 다시 추가할 수 없다`() {
+    fun `이미 주민인 회원은 다시 참여할 수 없다`() {
         val village = village(ownerId = 1L, residentIds = listOf(1L, 2L))
 
         val exception = shouldThrow<BusinessException> { village.join(memberId = 2L) }
@@ -93,7 +93,7 @@ class VillageTest {
     }
 
     @Test
-    fun `촌장도 이미 주민이므로 다시 추가할 수 없다`() {
+    fun `촌장도 이미 주민이므로 다시 참여할 수 없다`() {
         val village = village(ownerId = 1L)
 
         val exception = shouldThrow<BusinessException> { village.join(memberId = 1L) }
@@ -102,7 +102,7 @@ class VillageTest {
     }
 
     @Test
-    fun `촌장을 포함해 주민이 4명이면 한 명 더 추가할 수 있다`() {
+    fun `촌장을 포함해 주민이 4명이면 한 명 더 참여할 수 있다`() {
         val village = village(ownerId = 1L, residentIds = listOf(1L, 2L, 3L, 4L))
 
         village.join(memberId = 5L)
@@ -111,7 +111,7 @@ class VillageTest {
     }
 
     @Test
-    fun `촌장을 포함해 주민이 5명이면 더 추가할 수 없다`() {
+    fun `촌장을 포함해 주민이 5명이면 더 참여할 수 없다`() {
         val village = village(ownerId = 1L, residentIds = listOf(1L, 2L, 3L, 4L, 5L))
 
         val exception = shouldThrow<BusinessException> { village.join(memberId = 6L) }
@@ -129,7 +129,7 @@ class VillageTest {
     }
 
     @Test
-    fun `주민 추가에 실패하면 주민 목록과 수정 시각이 그대로 유지된다`() {
+    fun `참여에 실패하면 주민 목록과 수정 시각이 그대로 유지된다`() {
         val village = village(ownerId = 1L, residentIds = listOf(1L, 2L, 3L, 4L, 5L))
         val beforeUpdatedAt = village.updatedAt
 
@@ -193,6 +193,16 @@ class VillageTest {
         val village = village(ownerId = 1L, residentIds = listOf(1L, 2L))
 
         village.leave(memberId = 99L, leaveAt = leftAt)
+
+        village.residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
+    }
+
+    @Test
+    fun `마을을 나갔던 회원은 다시 참여할 수 있다`() {
+        val village = village(ownerId = 1L, residentIds = listOf(1L, 2L))
+        village.leave(memberId = 2L, leaveAt = leftAt)
+
+        village.join(memberId = 2L, joinedAt = joinedAt)
 
         village.residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
     }

@@ -28,6 +28,8 @@ class MemberCommandServiceTest {
         memberCommandService = MemberCommandService(passwordEncoder, memberRepository)
     }
 
+    // ---------- 회원가입 ----------
+
     @Test
     fun `회원가입하면 회원이 저장된다`() {
         memberCommandService.register(registerMemberCommand(loginId = "zoonza", nickname = "준자"))
@@ -110,6 +112,17 @@ class MemberCommandServiceTest {
     }
 
     @Test
+    fun `비밀번호 형식이 올바르지 않으면 가입할 수 없다`() {
+        shouldThrow<IllegalArgumentException> {
+            memberCommandService.register(registerMemberCommand(rawPassword = "password"))
+        }
+
+        memberRepository.count() shouldBe 0
+    }
+
+    // ---------- 닉네임 변경 ----------
+
+    @Test
     fun `닉네임을 변경하면 회원의 닉네임이 바뀐다`() {
         memberRepository.save(member(id = 1L, nickname = "준자"))
 
@@ -148,14 +161,7 @@ class MemberCommandServiceTest {
         memberRepository.findById(1L).shouldNotBeNull().nickname shouldBe Nickname("준자")
     }
 
-    @Test
-    fun `비밀번호 형식이 올바르지 않으면 가입할 수 없다`() {
-        shouldThrow<IllegalArgumentException> {
-            memberCommandService.register(registerMemberCommand(rawPassword = "password"))
-        }
-
-        memberRepository.count() shouldBe 0
-    }
+    // ---------- 비밀번호 변경 ----------
 
     @Test
     fun `현재 비밀번호가 맞으면 새 비밀번호로 변경된다`() {
