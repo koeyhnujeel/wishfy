@@ -1,0 +1,41 @@
+package com.zoonza.wishfy.auth.internal.application
+
+import com.zoonza.wishfy.auth.internal.application.dto.IssuedTokens
+import com.zoonza.wishfy.auth.internal.application.dto.LoginCommand
+import com.zoonza.wishfy.auth.internal.application.port.out.AccessTokenProvider
+import com.zoonza.wishfy.auth.internal.application.port.out.RefreshTokenStore
+import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.member.api.AuthenticatedMember
+import com.zoonza.wishfy.member.api.MemberAuthenticator
+import org.springframework.stereotype.Service
+
+@Service
+class AuthService(
+    private val memberAuthenticator: MemberAuthenticator,
+    private val accessTokenProvider: AccessTokenProvider,
+    private val refreshTokenStore: RefreshTokenStore
+) {
+    fun login(command: LoginCommand): IssuedTokens {
+        val authenticatedMember = memberAuthenticator.authenticate(command.loginId, command.password)
+            ?: throw BusinessException(AuthErrorCode.INVALID_CREDENTIALS)
+
+        return issueTokens(authenticatedMember)
+    }
+
+    fun reissue(refreshToken: String): IssuedTokens {
+        val memberId = refreshTokenStore.consume(refreshToken)
+            ?: throw BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN)
+
+        val authenticatedMember = memberAuthenticator.findAuthenticatedMember(memberId)
+            ?: throw BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN)
+
+        return issueTokens(authenticatedMember)
+    }
+
+    fun logout(refreshToken: String) = refreshTokenStore.revoke(refreshToken)
+
+    private fun issueTokens(member: AuthenticatedMember): IssuedTokens = IssuedTokens(
+            accessToken = accessTokenProvider.generateAccessToken(member.memberId, member.role),
+            refreshToken = refreshTokenStore.issue(member.memberId)
+        )
+}
