@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.member.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -28,24 +29,24 @@ class NicknameTest {
 
     @Test
     fun `22자 이상 닉네임은 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { Nickname("가".repeat(22)) }
+        shouldThrow<BusinessException> { Nickname("가".repeat(22)) }.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
     }
 
     @Test
     fun `빈 문자열로는 닉네임을 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { Nickname("") }
+        shouldThrow<BusinessException> { Nickname("") }.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["준-자", "준자!", "준.자", "준자@", "준 자"])
     fun `언더바 이외의 특수문자나 공백이 포함된 닉네임은 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { Nickname(value) }
+        shouldThrow<BusinessException> { Nickname(value) }.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["ㅈㅈ", "준ㅏ", "ㅋㅋㅋ"])
     fun `완성되지 않은 한글 자모가 포함된 닉네임은 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { Nickname(value) }
+        shouldThrow<BusinessException> { Nickname(value) }.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
     }
 
     @Test

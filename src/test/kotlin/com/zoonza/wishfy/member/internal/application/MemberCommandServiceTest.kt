@@ -95,27 +95,33 @@ class MemberCommandServiceTest {
 
     @Test
     fun `아이디 형식이 올바르지 않으면 가입할 수 없다`() {
-        shouldThrow<IllegalArgumentException> {
+        val exception = shouldThrow<BusinessException> {
             memberCommandService.register(registerMemberCommand(loginId = "zz"))
         }
+
+        exception.errorCode shouldBe MemberErrorCode.INVALID_LOGIN_ID
 
         memberRepository.count() shouldBe 0
     }
 
     @Test
     fun `닉네임 형식이 올바르지 않으면 가입할 수 없다`() {
-        shouldThrow<IllegalArgumentException> {
+        val exception = shouldThrow<BusinessException> {
             memberCommandService.register(registerMemberCommand(nickname = "준자!"))
         }
+
+        exception.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
 
         memberRepository.count() shouldBe 0
     }
 
     @Test
     fun `비밀번호 형식이 올바르지 않으면 가입할 수 없다`() {
-        shouldThrow<IllegalArgumentException> {
+        val exception = shouldThrow<BusinessException> {
             memberCommandService.register(registerMemberCommand(rawPassword = "password"))
         }
+
+        exception.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
 
         memberRepository.count() shouldBe 0
     }
@@ -154,9 +160,11 @@ class MemberCommandServiceTest {
     fun `새 닉네임 형식이 올바르지 않으면 닉네임이 변경되지 않는다`() {
         memberRepository.save(member(id = 1L, nickname = "준자"))
 
-        shouldThrow<IllegalArgumentException> {
+        val exception = shouldThrow<BusinessException> {
             memberCommandService.updateNickname(updateNicknameCommand(memberId = 1L, newNickname = "준자!"))
         }
+
+        exception.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
 
         memberRepository.findById(1L).shouldNotBeNull().nickname shouldBe Nickname("준자")
     }
@@ -206,11 +214,13 @@ class MemberCommandServiceTest {
     fun `새 비밀번호 형식이 올바르지 않으면 비밀번호가 변경되지 않는다`() {
         memberRepository.save(member(id = 1L, encodedPassword = passwordEncoder.encode("oldPassword1234")))
 
-        shouldThrow<IllegalArgumentException> {
+        val exception = shouldThrow<BusinessException> {
             memberCommandService.updatePassword(
                 updatePasswordCommand(memberId = 1L, currentPassword = "oldPassword1234", newPassword = "123456")
             )
         }
+
+        exception.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
 
         val member = memberRepository.findById(1L).shouldNotBeNull()
         passwordEncoder.matches("oldPassword1234", member.encodedPassword) shouldBe true

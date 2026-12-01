@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.member.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldNotContain
@@ -29,35 +30,35 @@ class RawPasswordTest {
 
     @Test
     fun `5자 이하 비밀번호는 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { RawPassword("abc12") }
+        shouldThrow<BusinessException> { RawPassword("abc12") }.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
     }
 
     @Test
     fun `22자 이상 비밀번호는 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { RawPassword("a".repeat(21) + "1") }
+        shouldThrow<BusinessException> { RawPassword("a".repeat(21) + "1") }.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
     }
 
     @Test
     fun `빈 문자열로는 비밀번호를 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { RawPassword("") }
+        shouldThrow<BusinessException> { RawPassword("") }.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["password", "PASSWORD", "abcdefgh"])
     fun `영문자로만 된 비밀번호는 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { RawPassword(value) }
+        shouldThrow<BusinessException> { RawPassword(value) }.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["123456", "12345678"])
     fun `숫자로만 된 비밀번호는 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { RawPassword(value) }
+        shouldThrow<BusinessException> { RawPassword(value) }.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["pass1234!", "pass_1234", "pass 1234", "비밀번호1234"])
     fun `특수문자나 공백 한글이 포함된 비밀번호는 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { RawPassword(value) }
+        shouldThrow<BusinessException> { RawPassword(value) }.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
     }
 
     @Test

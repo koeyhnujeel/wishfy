@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.village.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -28,30 +29,30 @@ class VillageNameTest {
 
     @Test
     fun `12자 이상 마을 이름은 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { VillageName("가".repeat(12)) }
+        shouldThrow<BusinessException> { VillageName("가".repeat(12)) }.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
     }
 
     @Test
     fun `빈 문자열로는 마을 이름을 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { VillageName("") }
+        shouldThrow<BusinessException> { VillageName("") }.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["행복 마을", " 행복마을", "행복마을 ", "   "])
     fun `공백이 포함된 마을 이름은 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { VillageName(value) }
+        shouldThrow<BusinessException> { VillageName(value) }.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["행복_마을", "행복마을!", "행복-마을", "마을🏠", "행복\n마을"])
     fun `특수문자나 이모지 줄바꿈이 포함된 마을 이름은 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { VillageName(value) }
+        shouldThrow<BusinessException> { VillageName(value) }.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
     }
 
     @ParameterizedTest
     @ValueSource(strings = ["ㅎㅂ", "행ㅂ마을", "ㅋㅋㅋ"])
     fun `완성되지 않은 한글 자모가 포함된 마을 이름은 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { VillageName(value) }
+        shouldThrow<BusinessException> { VillageName(value) }.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
     }
 
     @Test

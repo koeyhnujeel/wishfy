@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.village.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
 import jakarta.persistence.Column
 import jakarta.persistence.Embeddable
 
@@ -9,8 +10,8 @@ data class VillageName(
     val value: String
 ) {
     init {
-        require(PATTERN.matches(value)) {
-            "마을 이름은 한글, 영문, 숫자로 구성된 ${MIN_LENGTH}~${MAX_LENGTH}자여야 합니다."
+        if (!PATTERN.matches(value)) {
+            throw BusinessException(VillageErrorCode.INVALID_VILLAGE_NAME)
         }
     }
 

@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.member.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
@@ -22,7 +23,7 @@ class LoginIdTest {
     @ParameterizedTest
     @ValueSource(strings = ["1234", "01012345678", "20261123"])
     fun `숫자로만 된 아이디는 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { LoginId(value) }
+        shouldThrow<BusinessException> { LoginId(value) }.errorCode shouldBe MemberErrorCode.INVALID_LOGIN_ID
     }
 
     @Test
@@ -39,17 +40,17 @@ class LoginIdTest {
 
     @Test
     fun `3자 이하 아이디는 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { LoginId("abc") }
+        shouldThrow<BusinessException> { LoginId("abc") }.errorCode shouldBe MemberErrorCode.INVALID_LOGIN_ID
     }
 
     @Test
     fun `21자 이상 아이디는 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { LoginId("a".repeat(21)) }
+        shouldThrow<BusinessException> { LoginId("a".repeat(21)) }.errorCode shouldBe MemberErrorCode.INVALID_LOGIN_ID
     }
 
     @Test
     fun `빈 문자열로는 아이디를 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> { LoginId("") }
+        shouldThrow<BusinessException> { LoginId("") }.errorCode shouldBe MemberErrorCode.INVALID_LOGIN_ID
     }
 
     @ParameterizedTest
@@ -66,7 +67,7 @@ class LoginIdTest {
     @ParameterizedTest
     @ValueSource(strings = ["준자zoonza", "zoon_za", "zoon-za", "zoon.za", "zoon za", "zoonza!"])
     fun `한글이나 특수문자 공백이 포함된 아이디는 생성할 수 없다`(value: String) {
-        shouldThrow<IllegalArgumentException> { LoginId(value) }
+        shouldThrow<BusinessException> { LoginId(value) }.errorCode shouldBe MemberErrorCode.INVALID_LOGIN_ID
     }
 
     @Test

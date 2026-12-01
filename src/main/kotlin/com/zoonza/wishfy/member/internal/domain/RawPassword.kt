@@ -1,9 +1,11 @@
 package com.zoonza.wishfy.member.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
+
 data class RawPassword(val value: String) {
     init {
-        require(PATTERN.matches(value)) {
-            "비밀번호는 영문자와 숫자를 각각 하나 이상 포함한 ${MIN_LENGTH}~${MAX_LENGTH}자여야 합니다."
+        if (!PATTERN.matches(value)) {
+            throw BusinessException(MemberErrorCode.INVALID_PASSWORD)
         }
     }
 

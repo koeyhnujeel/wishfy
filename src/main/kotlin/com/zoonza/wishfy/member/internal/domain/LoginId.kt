@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.member.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
 import jakarta.persistence.Column
 import jakarta.persistence.Embeddable
 
@@ -10,8 +11,8 @@ data class LoginId private constructor(
     val value: String
 ) {
     init {
-        require(PATTERN.matches(value)) {
-            "아이디는 영문자를 하나 이상 포함하고, 영문자와 숫자로 구성된 ${MIN_LENGTH}~${MAX_LENGTH}자여야 합니다."
+        if (!PATTERN.matches(value)) {
+            throw BusinessException(MemberErrorCode.INVALID_LOGIN_ID)
         }
     }
 

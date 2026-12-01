@@ -80,9 +80,11 @@ class VillageCommandServiceTest {
 
     @Test
     fun `마을 이름 형식이 올바르지 않으면 마을을 생성할 수 없다`() {
-        shouldThrow<IllegalArgumentException> {
+        val exception = shouldThrow<BusinessException> {
             villageCommandService.create(createVillageCommand(villageName = "행복 마을!"))
         }
+
+        exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
 
         villageRepository.count() shouldBe 0
     }

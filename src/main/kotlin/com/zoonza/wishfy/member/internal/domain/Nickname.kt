@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.member.internal.domain
 
+import com.zoonza.wishfy.common.error.BusinessException
 import jakarta.persistence.Column
 import jakarta.persistence.Embeddable
 
@@ -9,8 +10,8 @@ data class Nickname(
     val value: String
 ) {
     init {
-        require(PATTERN.matches(value)) {
-            "사용자 이름은 한글, 영문, 숫자, 언더바(_)로 구성된 1~${MAX_LENGTH}자여야 합니다."
+        if (!PATTERN.matches(value)) {
+            throw BusinessException(MemberErrorCode.INVALID_NICKNAME)
         }
     }
 
