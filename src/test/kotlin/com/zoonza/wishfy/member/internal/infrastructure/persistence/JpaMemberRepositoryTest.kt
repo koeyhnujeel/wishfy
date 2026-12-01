@@ -14,6 +14,8 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import jakarta.persistence.EntityManager
 import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
@@ -51,90 +53,96 @@ class JpaMemberRepositoryTest {
             entityManager.clear()
         }
 
-    @Test
-    fun `저장하면 id가 발급되고 다시 조회했을 때 값이 그대로 복원된다`() {
-        val saved = saveAndClear()
+    @Nested
+    @DisplayName("저장과 조회")
+    inner class SaveAndFind {
+        @Test
+        fun `저장하면 id가 발급되고 다시 조회했을 때 값이 그대로 복원된다`() {
+            val saved = saveAndClear()
 
-        saved.id shouldNotBe 0L
-        val found = memberRepository.findById(saved.id).shouldNotBeNull()
-        found.loginId shouldBe LoginId("zoonza")
-        found.nickname shouldBe Nickname("준자")
-        found.encodedPassword shouldBe "encoded:password1234"
-        found.role shouldBe MemberRole.MEMBER
+            saved.id shouldNotBe 0L
+            val found = memberRepository.findById(saved.id).shouldNotBeNull()
+            found.loginId shouldBe LoginId("zoonza")
+            found.nickname shouldBe Nickname("준자")
+            found.encodedPassword shouldBe "encoded:password1234"
+            found.role shouldBe MemberRole.MEMBER
+        }
     }
 
-    // ---------- 생성 시각, 수정 시각 (JPA Auditing) ----------
+    @Nested
+    @DisplayName("생성 시각, 수정 시각 (JPA Auditing)")
+    inner class Auditing {
+        @Test
+        fun `저장하면 생성 시각과 수정 시각이 현재 시각으로 입력된다`() {
+            val saved = saveAndClear()
 
-    @Test
-    fun `저장하면 생성 시각과 수정 시각이 현재 시각으로 입력된다`() {
-        val saved = saveAndClear()
+            val found = memberRepository.findById(saved.id)!!
+            found.createdAt shouldBe now
+            found.updatedAt shouldBe now
+        }
 
-        val found = memberRepository.findById(saved.id)!!
-        found.createdAt shouldBe now
-        found.updatedAt shouldBe now
-    }
+        @Test
+        fun `수정하면 수정 시각만 갱신되고 생성 시각은 그대로다`() {
+            val saved = saveAndClear()
+            clock.advanceSeconds(60)
 
-    @Test
-    fun `수정하면 수정 시각만 갱신되고 생성 시각은 그대로다`() {
-        val saved = saveAndClear()
-        clock.advanceSeconds(60)
-
-        memberRepository.findById(saved.id)!!.changeNickname(Nickname("새닉네임"))
-        entityManager.flush()
-        entityManager.clear()
-
-        val found = memberRepository.findById(saved.id)!!
-        found.createdAt shouldBe now
-        found.updatedAt shouldBe now.plusSeconds(60)
-    }
-
-    @Test
-    fun `변경 사항이 없으면 수정 시각이 갱신되지 않는다`() {
-        val saved = saveAndClear()
-        clock.advanceSeconds(60)
-
-        memberRepository.findById(saved.id)!!
-        entityManager.flush()
-        entityManager.clear()
-
-        memberRepository.findById(saved.id)!!.updatedAt shouldBe now
-    }
-
-    @Test
-    fun `로그인 아이디로 회원을 조회한다`() {
-        val saved = saveAndClear()
-
-        memberRepository.findByLoginId(LoginId("zoonza"))?.id shouldBe saved.id
-        memberRepository.findByLoginId(LoginId("unknown")).shouldBeNull()
-    }
-
-    @Test
-    fun `로그인 아이디가 이미 있는지 확인한다`() {
-        saveAndClear()
-
-        memberRepository.existsByLoginId(LoginId("zoonza")) shouldBe true
-        memberRepository.existsByLoginId(LoginId("unknown")) shouldBe false
-    }
-
-    @Test
-    fun `변경한 닉네임이 저장된다`() {
-        val saved = saveAndClear()
-        val member = memberRepository.findById(saved.id)!!
-
-        member.changeNickname(Nickname("새닉네임"))
-        entityManager.flush()
-        entityManager.clear()
-
-        memberRepository.findById(saved.id)!!.nickname shouldBe Nickname("새닉네임")
-    }
-
-    @Test
-    fun `같은 로그인 아이디로는 두 번 저장할 수 없다`() {
-        saveAndClear()
-
-        shouldThrow<DataIntegrityViolationException> {
-            memberRepository.save(MemberFixture.member(id = 0L, loginId = "zoonza", nickname = "다른사람"))
+            memberRepository.findById(saved.id)!!.changeNickname(Nickname("새닉네임"))
             entityManager.flush()
+            entityManager.clear()
+
+            val found = memberRepository.findById(saved.id)!!
+            found.createdAt shouldBe now
+            found.updatedAt shouldBe now.plusSeconds(60)
+        }
+
+        @Test
+        fun `변경 사항이 없으면 수정 시각이 갱신되지 않는다`() {
+            val saved = saveAndClear()
+            clock.advanceSeconds(60)
+
+            memberRepository.findById(saved.id)!!
+            entityManager.flush()
+            entityManager.clear()
+
+            memberRepository.findById(saved.id)!!.updatedAt shouldBe now
+        }
+
+        @Test
+        fun `로그인 아이디로 회원을 조회한다`() {
+            val saved = saveAndClear()
+
+            memberRepository.findByLoginId(LoginId("zoonza"))?.id shouldBe saved.id
+            memberRepository.findByLoginId(LoginId("unknown")).shouldBeNull()
+        }
+
+        @Test
+        fun `로그인 아이디가 이미 있는지 확인한다`() {
+            saveAndClear()
+
+            memberRepository.existsByLoginId(LoginId("zoonza")) shouldBe true
+            memberRepository.existsByLoginId(LoginId("unknown")) shouldBe false
+        }
+
+        @Test
+        fun `변경한 닉네임이 저장된다`() {
+            val saved = saveAndClear()
+            val member = memberRepository.findById(saved.id)!!
+
+            member.changeNickname(Nickname("새닉네임"))
+            entityManager.flush()
+            entityManager.clear()
+
+            memberRepository.findById(saved.id)!!.nickname shouldBe Nickname("새닉네임")
+        }
+
+        @Test
+        fun `같은 로그인 아이디로는 두 번 저장할 수 없다`() {
+            saveAndClear()
+
+            shouldThrow<DataIntegrityViolationException> {
+                memberRepository.save(MemberFixture.member(id = 0L, loginId = "zoonza", nickname = "다른사람"))
+                entityManager.flush()
+            }
         }
     }
 }

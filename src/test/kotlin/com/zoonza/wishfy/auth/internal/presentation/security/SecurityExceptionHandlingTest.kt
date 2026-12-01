@@ -5,6 +5,8 @@ import com.zoonza.wishfy.auth.internal.config.SecurityConfig
 import com.zoonza.wishfy.auth.internal.config.TokenProperties
 import com.zoonza.wishfy.auth.internal.infrastructure.security.JwtAccessTokenProvider
 import org.hamcrest.Matchers.hasItem
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.context.properties.EnableConfigurationProperties
@@ -53,65 +55,71 @@ class SecurityExceptionHandlingTest {
         JwtAccessTokenProvider(Clock.fixed(issuedAt, ZoneId.of("Asia/Seoul")), jwtEncoder, tokenProperties)
             .generateAccessToken(memberId = 1L, role = role)
 
-    // ---------- 인증 성공 ----------
-
-    @Test
-    fun `발급한 액세스 토큰으로 호출하면 통과하고 역할이 ROLE_ 권한으로 매핑된다`() {
-        mockMvc.get("/test/authorities") {
-            header(HttpHeaders.AUTHORIZATION, "Bearer ${accessToken(role = "ADMIN")}")
-        }.andExpect {
-            status { isOk() }
-            jsonPath("$.name") { value("1") }
-            // Spring Security 7은 FACTOR_BEARER 권한도 함께 붙이고 순서는 보장되지 않는다.
-            jsonPath("$.authorities") { value(hasItem("ROLE_ADMIN")) }
+    @Nested
+    @DisplayName("인증 성공")
+    inner class AuthenticationSuccess {
+        @Test
+        fun `발급한 액세스 토큰으로 호출하면 통과하고 역할이 ROLE_ 권한으로 매핑된다`() {
+            mockMvc.get("/test/authorities") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer ${accessToken(role = "ADMIN")}")
+            }.andExpect {
+                status { isOk() }
+                jsonPath("$.name") { value("1") }
+                // Spring Security 7은 FACTOR_BEARER 권한도 함께 붙이고 순서는 보장되지 않는다.
+                jsonPath("$.authorities") { value(hasItem("ROLE_ADMIN")) }
+            }
         }
     }
 
-    // ---------- 401 (AuthenticationEntryPoint) ----------
+    @Nested
+    @DisplayName("401 (AuthenticationEntryPoint)")
+    inner class Unauthorized {
+        @Test
+        fun `액세스 토큰 없이 인증이 필요한 API를 호출하면 401과 에러 응답을 JSON으로 내려준다`() {
+            mockMvc.get("/test/authorities").andExpect {
+                status { isUnauthorized() }
+                content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
+                jsonPath("$.code") { value("AUTH-003") }
+                jsonPath("$.message") { value("로그인이 필요합니다.") }
+            }
+        }
 
-    @Test
-    fun `액세스 토큰 없이 인증이 필요한 API를 호출하면 401과 에러 응답을 JSON으로 내려준다`() {
-        mockMvc.get("/test/authorities").andExpect {
-            status { isUnauthorized() }
-            content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
-            jsonPath("$.code") { value("AUTH-003") }
-            jsonPath("$.message") { value("로그인이 필요합니다.") }
+        @Test
+        fun `위조된 액세스 토큰으로 호출하면 401과 에러 코드를 응답한다`() {
+            mockMvc.get("/test/authorities") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token")
+            }.andExpect {
+                status { isUnauthorized() }
+                jsonPath("$.code") { value("AUTH-003") }
+            }
+        }
+
+        @Test
+        fun `만료된 액세스 토큰으로 호출하면 401과 에러 코드를 응답한다`() {
+            val expiredToken = accessToken(issuedAt = Instant.now().minus(tokenProperties.accessTokenTtl).minus(Duration.ofHours(1)))
+
+            mockMvc.get("/test/authorities") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer $expiredToken")
+            }.andExpect {
+                status { isUnauthorized() }
+                jsonPath("$.code") { value("AUTH-003") }
+            }
         }
     }
 
-    @Test
-    fun `위조된 액세스 토큰으로 호출하면 401과 에러 코드를 응답한다`() {
-        mockMvc.get("/test/authorities") {
-            header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token")
-        }.andExpect {
-            status { isUnauthorized() }
-            jsonPath("$.code") { value("AUTH-003") }
-        }
-    }
-
-    @Test
-    fun `만료된 액세스 토큰으로 호출하면 401과 에러 코드를 응답한다`() {
-        val expiredToken = accessToken(issuedAt = Instant.now().minus(tokenProperties.accessTokenTtl).minus(Duration.ofHours(1)))
-
-        mockMvc.get("/test/authorities") {
-            header(HttpHeaders.AUTHORIZATION, "Bearer $expiredToken")
-        }.andExpect {
-            status { isUnauthorized() }
-            jsonPath("$.code") { value("AUTH-003") }
-        }
-    }
-
-    // ---------- 403 (AccessDeniedHandler) ----------
-
-    @Test
-    fun `인증은 됐지만 접근이 거부되면 403과 에러 응답을 JSON으로 내려준다`() {
-        mockMvc.get("/test/access-denied") {
-            with(jwt())
-        }.andExpect {
-            status { isForbidden() }
-            content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
-            jsonPath("$.code") { value("AUTH-004") }
-            jsonPath("$.message") { value("접근 권한이 없습니다.") }
+    @Nested
+    @DisplayName("403 (AccessDeniedHandler)")
+    inner class Forbidden {
+        @Test
+        fun `인증은 됐지만 접근이 거부되면 403과 에러 응답을 JSON으로 내려준다`() {
+            mockMvc.get("/test/access-denied") {
+                with(jwt())
+            }.andExpect {
+                status { isForbidden() }
+                content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
+                jsonPath("$.code") { value("AUTH-004") }
+                jsonPath("$.message") { value("접근 권한이 없습니다.") }
+            }
         }
     }
 
