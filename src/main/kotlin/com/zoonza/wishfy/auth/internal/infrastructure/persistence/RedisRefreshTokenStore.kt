@@ -1,17 +1,15 @@
 package com.zoonza.wishfy.auth.internal.infrastructure.persistence
 
 import com.zoonza.wishfy.auth.internal.application.port.out.RefreshTokenStore
-import com.zoonza.wishfy.auth.internal.config.TokenProperties
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.springframework.stereotype.Component
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.time.Duration
 import java.util.*
 
-@Component
 class RedisRefreshTokenStore(
     private val redisTemplate: StringRedisTemplate,
-    private val tokenProperties: TokenProperties
+    private val refreshTokenTtl: Duration
 ) : RefreshTokenStore {
 
     private val secureRandom = SecureRandom()
@@ -19,7 +17,7 @@ class RedisRefreshTokenStore(
     override fun issue(memberId: Long): String {
         val refreshToken = generateToken()
         val tokenHash = hash(refreshToken)
-        val timeToLive = tokenProperties.refreshTokenTtl
+        val timeToLive = refreshTokenTtl
 
         redisTemplate.opsForValue()
             .set(tokenKey(tokenHash), memberId.toString(), timeToLive)

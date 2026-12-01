@@ -1,16 +1,13 @@
 package com.zoonza.wishfy.auth.internal.presentation.rest
 
-import com.zoonza.wishfy.auth.internal.config.TokenProperties
 import org.springframework.http.ResponseCookie
-import org.springframework.stereotype.Component
 import java.time.Duration
 
-@Component
 class RefreshTokenCookieFactory(
-    private val tokenProperties: TokenProperties
+    private val refreshTokenTtl: Duration
 ) {
     fun create(refreshToken: String): ResponseCookie =
-        cookie(refreshToken, tokenProperties.refreshTokenTtl)
+        cookie(refreshToken, refreshTokenTtl)
 
     fun expire(): ResponseCookie =
         cookie("", Duration.ZERO)

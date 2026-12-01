@@ -45,7 +45,7 @@ class SecurityExceptionHandlingTest {
     private lateinit var tokenProperties: TokenProperties
 
     private fun accessToken(issuedAt: Instant = Instant.now(), role: String = "MEMBER"): String =
-        JwtAccessTokenProvider(Clock.fixed(issuedAt, ZoneId.of("Asia/Seoul")), jwtEncoder, tokenProperties)
+        JwtAccessTokenProvider(Clock.fixed(issuedAt, ZoneId.of("Asia/Seoul")), jwtEncoder, tokenProperties.accessTokenTtl)
             .generateAccessToken(memberId = 1L, role = role)
 
     @Nested

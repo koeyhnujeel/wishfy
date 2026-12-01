@@ -1,7 +1,6 @@
 package com.zoonza.wishfy.auth.internal.infrastructure.persistence
 
 import com.zoonza.wishfy.RedisContainerConfiguration
-import com.zoonza.wishfy.auth.internal.fixture.TokenPropertiesFixture.tokenProperties
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeInRange
@@ -35,7 +34,7 @@ class RedisRefreshTokenStoreTest {
     @BeforeEach
     fun setUp() {
         redisTemplate.execute(RedisCallback { it.serverCommands().flushAll() })
-        refreshTokenStore = RedisRefreshTokenStore(redisTemplate, tokenProperties(refreshTokenTtl = ttl))
+        refreshTokenStore = RedisRefreshTokenStore(redisTemplate, ttl)
     }
 
     private fun keys(): Set<String> = redisTemplate.keys("auth:refresh:*")

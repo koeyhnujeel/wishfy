@@ -19,7 +19,7 @@ class JwtAccessTokenProviderTest {
     private val now: Instant = Instant.now().truncatedTo(ChronoUnit.SECONDS)
     private val clock: Clock = Clock.fixed(now, ZoneId.of("Asia/Seoul"))
 
-    private val provider = JwtAccessTokenProvider(clock, jwtConfig.jwtEncoder(), tokenProperties)
+    private val provider = JwtAccessTokenProvider(clock, jwtConfig.jwtEncoder(), tokenProperties.accessTokenTtl)
 
     @Test
     fun `액세스 토큰의 subject는 회원 id다`() {

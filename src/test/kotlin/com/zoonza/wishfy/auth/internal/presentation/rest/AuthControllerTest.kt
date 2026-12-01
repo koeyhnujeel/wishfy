@@ -1,6 +1,7 @@
 package com.zoonza.wishfy.auth.internal.presentation.rest
 
 import com.zoonza.wishfy.auth.internal.application.AuthService
+import com.zoonza.wishfy.auth.internal.config.TokenProperties
 import com.zoonza.wishfy.auth.internal.fake.FakeAccessTokenProvider
 import com.zoonza.wishfy.auth.internal.fake.FakeMemberAuthenticator
 import com.zoonza.wishfy.auth.internal.fake.FakeRefreshTokenStore
@@ -29,7 +30,7 @@ import org.springframework.test.web.servlet.post
 import tools.jackson.databind.ObjectMapper
 
 @WebMvcTest(AuthController::class)
-@Import(AuthWebTestConfiguration::class, RefreshTokenCookieFactory::class, AuthControllerTest.FakeAuthConfig::class)
+@Import(AuthWebTestConfiguration::class, AuthControllerTest.FakeAuthConfig::class)
 @ActiveProfiles("test")
 class AuthControllerTest {
 
@@ -243,6 +244,10 @@ class AuthControllerTest {
             memberAuthenticator: FakeMemberAuthenticator,
             refreshTokenStore: FakeRefreshTokenStore
         ) = AuthService(memberAuthenticator, FakeAccessTokenProvider(), refreshTokenStore)
+
+        @Bean
+        fun refreshTokenCookieFactory(tokenProperties: TokenProperties) =
+            RefreshTokenCookieFactory(tokenProperties.refreshTokenTtl)
     }
 
     companion object {
