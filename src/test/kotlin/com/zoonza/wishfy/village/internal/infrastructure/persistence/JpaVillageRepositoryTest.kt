@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
 @ApplicationModuleTest(extraIncludes = ["config"])
-@Import(TestcontainersConfiguration::class, TestClockConfiguration::class, JpaVillageRepository::class)
+@Import(TestcontainersConfiguration::class, TestClockConfiguration::class)
 @ActiveProfiles("test")
 @Transactional
 class JpaVillageRepositoryTest {
@@ -77,10 +77,10 @@ class JpaVillageRepositoryTest {
             val saved = saveAndClear()
             val joinedAt = createdAt.plusSeconds(60)
 
-            villageRepository.findById(saved.id)!!.join(2L, joinedAt)
+            villageRepository.findById(saved.id).shouldNotBeNull().join(2L, joinedAt)
             flushAndClear()
 
-            villageRepository.findById(saved.id)!!.residents shouldContainExactlyInAnyOrder listOf(
+            villageRepository.findById(saved.id).shouldNotBeNull().residents shouldContainExactlyInAnyOrder listOf(
                 Resident(1L, createdAt),
                 Resident(2L, joinedAt),
             )
@@ -91,10 +91,10 @@ class JpaVillageRepositoryTest {
             val village = createVillage().also { it.join(2L, createdAt) }
             val saved = saveAndClear(village)
 
-            villageRepository.findById(saved.id)!!.leave(2L)
+            villageRepository.findById(saved.id).shouldNotBeNull().leave(2L)
             flushAndClear()
 
-            villageRepository.findById(saved.id)!!.residents shouldContainExactlyInAnyOrder listOf(Resident(1L, createdAt))
+            villageRepository.findById(saved.id).shouldNotBeNull().residents shouldContainExactlyInAnyOrder listOf(Resident(1L, createdAt))
         }
     }
 
@@ -105,7 +105,7 @@ class JpaVillageRepositoryTest {
         fun `저장하면 생성 시각과 수정 시각이 현재 시각으로 입력된다`() {
             val saved = saveAndClear()
 
-            val found = villageRepository.findById(saved.id)!!
+            val found = villageRepository.findById(saved.id).shouldNotBeNull()
             found.createdAt shouldBe now
             found.updatedAt shouldBe now
         }
@@ -115,10 +115,10 @@ class JpaVillageRepositoryTest {
             val saved = saveAndClear()
             clock.advanceSeconds(60)
 
-            villageRepository.findById(saved.id)!!.join(2L, now.plusSeconds(60))
+            villageRepository.findById(saved.id).shouldNotBeNull().join(2L, now.plusSeconds(60))
             flushAndClear()
 
-            val found = villageRepository.findById(saved.id)!!
+            val found = villageRepository.findById(saved.id).shouldNotBeNull()
             found.createdAt shouldBe now
             found.updatedAt shouldBe now.plusSeconds(60)
         }
@@ -128,10 +128,10 @@ class JpaVillageRepositoryTest {
             val saved = saveAndClear(createVillage().also { it.join(2L, createdAt) })
             clock.advanceSeconds(60)
 
-            villageRepository.findById(saved.id)!!.leave(2L)
+            villageRepository.findById(saved.id).shouldNotBeNull().leave(2L)
             flushAndClear()
 
-            villageRepository.findById(saved.id)!!.updatedAt shouldBe now.plusSeconds(60)
+            villageRepository.findById(saved.id).shouldNotBeNull().updatedAt shouldBe now.plusSeconds(60)
         }
     }
 
@@ -142,10 +142,10 @@ class JpaVillageRepositoryTest {
         fun `마을을 수정하면 버전이 올라간다`() {
             val saved = saveAndClear()
 
-            villageRepository.findById(saved.id)!!.join(2L, createdAt.plusSeconds(60))
+            villageRepository.findById(saved.id).shouldNotBeNull().join(2L, createdAt.plusSeconds(60))
             flushAndClear()
 
-            villageRepository.findById(saved.id)!!.version shouldBe saved.version + 1
+            villageRepository.findById(saved.id).shouldNotBeNull().version shouldBe saved.version + 1
         }
 
         @Test

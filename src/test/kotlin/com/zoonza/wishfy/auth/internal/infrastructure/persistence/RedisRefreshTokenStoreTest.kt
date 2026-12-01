@@ -1,6 +1,6 @@
 package com.zoonza.wishfy.auth.internal.infrastructure.persistence
 
-import com.zoonza.wishfy.auth.internal.config.TokenProperties
+import com.zoonza.wishfy.auth.internal.fixture.TokenPropertiesFixture.tokenProperties
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.longs.shouldBeInRange
@@ -28,10 +28,10 @@ class RedisRefreshTokenStoreTest {
 
     @BeforeEach
     fun setUp() {
-        redisTemplate.connectionFactory!!.connection.use { it.serverCommands().flushAll() }
+        connectionFactory.connection.use { it.serverCommands().flushAll() }
         refreshTokenStore = RedisRefreshTokenStore(
             redisTemplate,
-            TokenProperties(secretKey = "unused", accessTokenTtl = Duration.ofMinutes(30), refreshTokenTtl = ttl),
+            tokenProperties(refreshTokenTtl = ttl),
         )
     }
 

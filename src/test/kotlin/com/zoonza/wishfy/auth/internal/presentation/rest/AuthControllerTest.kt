@@ -1,16 +1,12 @@
 package com.zoonza.wishfy.auth.internal.presentation.rest
 
 import com.zoonza.wishfy.auth.internal.application.AuthService
-import com.zoonza.wishfy.auth.internal.config.JwtConfig
-import com.zoonza.wishfy.auth.internal.config.SecurityConfig
-import com.zoonza.wishfy.auth.internal.config.TokenProperties
 import com.zoonza.wishfy.auth.internal.fake.FakeAccessTokenProvider
 import com.zoonza.wishfy.auth.internal.fake.FakeMemberAuthenticator
 import com.zoonza.wishfy.auth.internal.fake.FakeRefreshTokenStore
+import com.zoonza.wishfy.auth.internal.presentation.AuthWebTestConfiguration
 import com.zoonza.wishfy.auth.internal.presentation.rest.dto.LoginRequest
-import com.zoonza.wishfy.auth.internal.presentation.security.ErrorResponseWriter
-import com.zoonza.wishfy.auth.internal.presentation.security.RestAccessDeniedHandler
-import com.zoonza.wishfy.auth.internal.presentation.security.RestAuthenticationEntryPoint
+import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldContain
@@ -20,7 +16,6 @@ import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Bean
@@ -34,15 +29,7 @@ import org.springframework.test.web.servlet.post
 import tools.jackson.databind.ObjectMapper
 
 @WebMvcTest(AuthController::class)
-@Import(
-    SecurityConfig::class,
-    JwtConfig::class,
-    RefreshTokenCookieFactory::class,
-    ErrorResponseWriter::class,
-    RestAuthenticationEntryPoint::class,
-    RestAccessDeniedHandler::class,
-    AuthControllerTest.FakeAuthConfig::class
-)
+@Import(AuthWebTestConfiguration::class, RefreshTokenCookieFactory::class, AuthControllerTest.FakeAuthConfig::class)
 @ActiveProfiles("test")
 class AuthControllerTest {
 
@@ -73,7 +60,7 @@ class AuthControllerTest {
         }
 
     private fun loginAndGetRefreshToken(): String =
-        login().andReturn().response.getCookie(COOKIE_NAME)!!.value
+        login().andReturn().response.getCookie(COOKIE_NAME).shouldNotBeNull().value
 
     @Nested
     @DisplayName("로그인")
@@ -87,13 +74,13 @@ class AuthControllerTest {
                 }
                 .andReturn().response
 
-            val cookie = response.getCookie(COOKIE_NAME)!!
+            val cookie = response.getCookie(COOKIE_NAME).shouldNotBeNull()
             refreshTokenStore.contains(cookie.value) shouldBe true
             cookie.isHttpOnly shouldBe true
             cookie.secure shouldBe true
             cookie.path shouldBe "/api/auth"
             cookie.maxAge shouldBe 14 * 24 * 60 * 60
-            response.getHeader(HttpHeaders.SET_COOKIE)!! shouldContain "SameSite=Strict"
+            response.getHeader(HttpHeaders.SET_COOKIE).shouldNotBeNull() shouldContain "SameSite=Strict"
         }
 
         @Test
@@ -150,7 +137,7 @@ class AuthControllerTest {
                 jsonPath("$.accessToken") { value("access:1:MEMBER") }
             }.andReturn().response
 
-            val newRefreshToken = response.getCookie(COOKIE_NAME)!!.value
+            val newRefreshToken = response.getCookie(COOKIE_NAME).shouldNotBeNull().value
             newRefreshToken shouldNotBe refreshToken
             refreshTokenStore.contains(newRefreshToken) shouldBe true
             refreshTokenStore.contains(refreshToken) shouldBe false
@@ -189,7 +176,7 @@ class AuthControllerTest {
             }.andReturn().response
 
             refreshTokenStore.contains(refreshToken) shouldBe false
-            response.getCookie(COOKIE_NAME)!!.maxAge shouldBe 0
+            response.getCookie(COOKIE_NAME).shouldNotBeNull().maxAge shouldBe 0
         }
 
         @Test
@@ -244,7 +231,6 @@ class AuthControllerTest {
     }
 
     @TestConfiguration
-    @EnableConfigurationProperties(TokenProperties::class)
     class FakeAuthConfig {
         @Bean
         fun fakeMemberAuthenticator() = FakeMemberAuthenticator()

@@ -1,7 +1,7 @@
 package com.zoonza.wishfy.auth.internal.infrastructure.security
 
 import com.zoonza.wishfy.auth.internal.config.JwtConfig
-import com.zoonza.wishfy.auth.internal.config.TokenProperties
+import com.zoonza.wishfy.auth.internal.fixture.TokenPropertiesFixture.tokenProperties
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
 import java.time.Clock
@@ -12,11 +12,7 @@ import java.time.temporal.ChronoUnit
 
 class JwtAccessTokenProviderTest {
 
-    private val tokenProperties = TokenProperties(
-        secretKey = "dGVzdC1zZWNyZXQta2V5LWZvci1qd3QtaHMyNTYtMDE=",
-        accessTokenTtl = Duration.ofMinutes(30),
-        refreshTokenTtl = Duration.ofDays(14),
-    )
+    private val tokenProperties = tokenProperties()
     private val jwtConfig = JwtConfig(tokenProperties)
 
     // 디코더가 만료 여부를 현재 시각으로 검사하므로, 지금 시각으로 고정한다. JWT 시각은 초 단위로 저장된다.

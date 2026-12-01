@@ -133,7 +133,7 @@ class VillageTest {
         fun `참여에 실패하면 주민 목록이 그대로 유지된다`() {
             val village = village(ownerId = 1L, residentIds = listOf(1L, 2L, 3L, 4L, 5L))
 
-            runCatching { village.join(memberId = 6L, joinedAt = joinedAt) }
+            shouldThrow<BusinessException> { village.join(memberId = 6L, joinedAt = joinedAt) }
 
             village.residents shouldHaveSize 5
         }
@@ -173,7 +173,7 @@ class VillageTest {
         fun `촌장이 나가기에 실패하면 주민 목록이 그대로 유지된다`() {
             val village = village(ownerId = 1L, residentIds = listOf(1L, 2L))
 
-            runCatching { village.leave(memberId = 1L) }
+            shouldThrow<BusinessException> { village.leave(memberId = 1L) }
 
             village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L, 2L)
         }

@@ -110,7 +110,7 @@ class MemberTest {
         val member = memberWithPassword("oldPassword1234")
         val beforeEncodedPassword = member.encodedPassword
 
-        runCatching {
+        shouldThrow<BusinessException> {
             member.changePassword("wrongPassword1234", RawPassword("newPassword1234"), passwordEncoder)
         }
 

@@ -26,7 +26,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
 @ApplicationModuleTest(extraIncludes = ["config"])
-@Import(TestcontainersConfiguration::class, TestClockConfiguration::class, JpaMemberRepository::class)
+@Import(TestcontainersConfiguration::class, TestClockConfiguration::class)
 @ActiveProfiles("test")
 @Transactional
 class JpaMemberRepositoryTest {
@@ -76,7 +76,7 @@ class JpaMemberRepositoryTest {
         fun `저장하면 생성 시각과 수정 시각이 현재 시각으로 입력된다`() {
             val saved = saveAndClear()
 
-            val found = memberRepository.findById(saved.id)!!
+            val found = memberRepository.findById(saved.id).shouldNotBeNull()
             found.createdAt shouldBe now
             found.updatedAt shouldBe now
         }
@@ -86,11 +86,11 @@ class JpaMemberRepositoryTest {
             val saved = saveAndClear()
             clock.advanceSeconds(60)
 
-            memberRepository.findById(saved.id)!!.changeNickname(Nickname("새닉네임"))
+            memberRepository.findById(saved.id).shouldNotBeNull().changeNickname(Nickname("새닉네임"))
             entityManager.flush()
             entityManager.clear()
 
-            val found = memberRepository.findById(saved.id)!!
+            val found = memberRepository.findById(saved.id).shouldNotBeNull()
             found.createdAt shouldBe now
             found.updatedAt shouldBe now.plusSeconds(60)
         }
@@ -100,11 +100,11 @@ class JpaMemberRepositoryTest {
             val saved = saveAndClear()
             clock.advanceSeconds(60)
 
-            memberRepository.findById(saved.id)!!
+            memberRepository.findById(saved.id).shouldNotBeNull()
             entityManager.flush()
             entityManager.clear()
 
-            memberRepository.findById(saved.id)!!.updatedAt shouldBe now
+            memberRepository.findById(saved.id).shouldNotBeNull().updatedAt shouldBe now
         }
 
         @Test
@@ -126,13 +126,13 @@ class JpaMemberRepositoryTest {
         @Test
         fun `변경한 닉네임이 저장된다`() {
             val saved = saveAndClear()
-            val member = memberRepository.findById(saved.id)!!
+            val member = memberRepository.findById(saved.id).shouldNotBeNull()
 
             member.changeNickname(Nickname("새닉네임"))
             entityManager.flush()
             entityManager.clear()
 
-            memberRepository.findById(saved.id)!!.nickname shouldBe Nickname("새닉네임")
+            memberRepository.findById(saved.id).shouldNotBeNull().nickname shouldBe Nickname("새닉네임")
         }
 
         @Test

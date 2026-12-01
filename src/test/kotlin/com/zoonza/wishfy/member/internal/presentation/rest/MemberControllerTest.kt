@@ -140,7 +140,7 @@ class MemberControllerTest {
                 status { isNoContent() }
             }
 
-            memberRepository.findById(1L)!!.nickname shouldBe Nickname("새닉네임")
+            memberRepository.findById(1L).shouldNotBeNull().nickname shouldBe Nickname("새닉네임")
         }
 
         @Test
@@ -150,8 +150,8 @@ class MemberControllerTest {
 
             updateNickname("새닉네임", memberId = 2L)
 
-            memberRepository.findById(1L)!!.nickname shouldBe Nickname("준자")
-            memberRepository.findById(2L)!!.nickname shouldBe Nickname("새닉네임")
+            memberRepository.findById(1L).shouldNotBeNull().nickname shouldBe Nickname("준자")
+            memberRepository.findById(2L).shouldNotBeNull().nickname shouldBe Nickname("새닉네임")
         }
 
         @Test
@@ -189,7 +189,7 @@ class MemberControllerTest {
                 status { isNoContent() }
             }
 
-            passwordEncoder.matches("newPassword1234", memberRepository.findById(1L)!!.encodedPassword) shouldBe true
+            passwordEncoder.matches("newPassword1234", memberRepository.findById(1L).shouldNotBeNull().encodedPassword) shouldBe true
         }
 
         @Test

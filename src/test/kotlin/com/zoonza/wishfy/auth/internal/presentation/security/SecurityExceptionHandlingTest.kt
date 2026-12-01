@@ -1,18 +1,15 @@
 package com.zoonza.wishfy.auth.internal.presentation.security
 
-import com.zoonza.wishfy.common.web.CurrentMemberId
-import com.zoonza.wishfy.auth.internal.config.JwtConfig
-import com.zoonza.wishfy.auth.internal.config.SecurityConfig
 import com.zoonza.wishfy.auth.internal.config.TokenProperties
 import com.zoonza.wishfy.auth.internal.infrastructure.security.JwtAccessTokenProvider
+import com.zoonza.wishfy.auth.internal.presentation.AuthWebTestConfiguration
+import com.zoonza.wishfy.common.web.CurrentMemberId
 import org.hamcrest.Matchers.hasItem
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
-import org.springframework.boot.context.properties.EnableConfigurationProperties
 import org.springframework.boot.test.context.TestComponent
-import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Import
 import org.springframework.http.HttpHeaders
@@ -34,15 +31,7 @@ import java.time.Instant
 import java.time.ZoneId
 
 @WebMvcTest(SecurityExceptionHandlingTest.TestController::class)
-@Import(
-    SecurityConfig::class,
-    JwtConfig::class,
-    ErrorResponseWriter::class,
-    RestAuthenticationEntryPoint::class,
-    RestAccessDeniedHandler::class,
-    SecurityExceptionHandlingTest.TestConfig::class,
-    SecurityExceptionHandlingTest.TestController::class,
-)
+@Import(AuthWebTestConfiguration::class, SecurityExceptionHandlingTest.TestController::class)
 @ActiveProfiles("test")
 class SecurityExceptionHandlingTest {
 
@@ -165,10 +154,6 @@ class SecurityExceptionHandlingTest {
         @GetMapping("/test/access-denied")
         fun accessDenied(): String = throw AccessDeniedException("denied")
     }
-
-    @TestConfiguration
-    @EnableConfigurationProperties(TokenProperties::class)
-    class TestConfig
 
     companion object {
         private const val PUBLIC_PATH = "/api/auth/logout"

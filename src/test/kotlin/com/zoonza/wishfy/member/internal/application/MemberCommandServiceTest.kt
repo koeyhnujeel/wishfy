@@ -82,7 +82,7 @@ class MemberCommandServiceTest {
         fun `아이디가 중복되면 회원이 저장되지 않는다`() {
             memberRepository.save(member(loginId = "zoonza"))
 
-            runCatching { memberCommandService.register(registerMemberCommand(loginId = "zoonza")) }
+            shouldThrow<BusinessException> { memberCommandService.register(registerMemberCommand(loginId = "zoonza")) }
 
             memberRepository.count() shouldBe 1
         }

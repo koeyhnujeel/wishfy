@@ -125,7 +125,7 @@ class AuthServiceTest {
             val loginTokens = login()
             memberAuthenticator.remove(1L)
 
-            runCatching { authService.reissue(loginTokens.refreshToken) }
+            shouldThrow<BusinessException> { authService.reissue(loginTokens.refreshToken) }
 
             refreshTokenStore.contains(loginTokens.refreshToken) shouldBe false
         }
