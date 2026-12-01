@@ -1,5 +1,8 @@
-package com.zoonza.wishfy.common.error
+package com.zoonza.wishfy.config.web
 
+import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.common.error.ErrorCode
+import com.zoonza.wishfy.common.error.ErrorResponse
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.bind.MethodArgumentNotValidException

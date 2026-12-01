@@ -1,4 +1,6 @@
-package com.zoonza.wishfy.common.error
+package com.zoonza.wishfy.config.web
+
+import com.zoonza.wishfy.common.error.ErrorCode
 
 enum class CommonErrorCode(
     override val code: String,

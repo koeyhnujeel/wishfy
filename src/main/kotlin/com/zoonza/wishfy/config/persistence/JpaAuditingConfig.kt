@@ -1,4 +1,4 @@
-package com.zoonza.wishfy.common.persistence
+package com.zoonza.wishfy.config.persistence
 
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration

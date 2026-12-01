@@ -24,7 +24,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
-@ApplicationModuleTest(extraIncludes = ["common"])
+@ApplicationModuleTest(extraIncludes = ["config"])
 @Import(TestcontainersConfiguration::class, TestClockConfiguration::class, JpaVillageRepository::class)
 @ActiveProfiles("test")
 @Transactional
