@@ -1,5 +1,7 @@
 package com.zoonza.wishfy.member.internal.infrastructure.persistence
 
+import com.zoonza.wishfy.TestClock
+import com.zoonza.wishfy.TestClockConfiguration
 import com.zoonza.wishfy.TestcontainersConfiguration
 import com.zoonza.wishfy.member.internal.domain.LoginId
 import com.zoonza.wishfy.member.internal.domain.MemberRole
@@ -11,6 +13,7 @@ import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import jakarta.persistence.EntityManager
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
@@ -18,9 +21,10 @@ import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.modulith.test.ApplicationModuleTest
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 
-@ApplicationModuleTest
-@Import(TestcontainersConfiguration::class, JpaMemberRepository::class)
+@ApplicationModuleTest(extraIncludes = ["common"])
+@Import(TestcontainersConfiguration::class, TestClockConfiguration::class, JpaMemberRepository::class)
 @ActiveProfiles("test")
 @Transactional
 class JpaMemberRepositoryTest {
@@ -30,6 +34,16 @@ class JpaMemberRepositoryTest {
 
     @Autowired
     private lateinit var entityManager: EntityManager
+
+    @Autowired
+    private lateinit var clock: TestClock
+
+    private val now = Instant.parse("2026-12-01T00:00:00Z")
+
+    @BeforeEach
+    fun setUp() {
+        clock.setTo(now)
+    }
 
     private fun saveAndClear(loginId: String = "zoonza", nickname: String = "준자") =
         memberRepository.save(MemberFixture.member(id = 0L, loginId = loginId, nickname = nickname)).also {
@@ -47,8 +61,43 @@ class JpaMemberRepositoryTest {
         found.nickname shouldBe Nickname("준자")
         found.encodedPassword shouldBe "encoded:password1234"
         found.role shouldBe MemberRole.MEMBER
-        found.createdAt shouldBe saved.createdAt
-        found.updatedAt shouldBe saved.updatedAt
+    }
+
+    // ---------- 생성 시각, 수정 시각 (JPA Auditing) ----------
+
+    @Test
+    fun `저장하면 생성 시각과 수정 시각이 현재 시각으로 입력된다`() {
+        val saved = saveAndClear()
+
+        val found = memberRepository.findById(saved.id)!!
+        found.createdAt shouldBe now
+        found.updatedAt shouldBe now
+    }
+
+    @Test
+    fun `수정하면 수정 시각만 갱신되고 생성 시각은 그대로다`() {
+        val saved = saveAndClear()
+        clock.advanceSeconds(60)
+
+        memberRepository.findById(saved.id)!!.changeNickname(Nickname("새닉네임"))
+        entityManager.flush()
+        entityManager.clear()
+
+        val found = memberRepository.findById(saved.id)!!
+        found.createdAt shouldBe now
+        found.updatedAt shouldBe now.plusSeconds(60)
+    }
+
+    @Test
+    fun `변경 사항이 없으면 수정 시각이 갱신되지 않는다`() {
+        val saved = saveAndClear()
+        clock.advanceSeconds(60)
+
+        memberRepository.findById(saved.id)!!
+        entityManager.flush()
+        entityManager.clear()
+
+        memberRepository.findById(saved.id)!!.updatedAt shouldBe now
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.zoonza.wishfy.village.internal.infrastructure.persistence
 
+import com.zoonza.wishfy.TestClock
+import com.zoonza.wishfy.TestClockConfiguration
 import com.zoonza.wishfy.TestcontainersConfiguration
 import com.zoonza.wishfy.village.internal.domain.Resident
 import com.zoonza.wishfy.village.internal.domain.Village
@@ -11,6 +13,7 @@ import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import jakarta.persistence.EntityManager
 import org.hibernate.exception.ConstraintViolationException
+import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.context.annotation.Import
@@ -19,8 +22,8 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
-@ApplicationModuleTest
-@Import(TestcontainersConfiguration::class, JpaVillageRepository::class)
+@ApplicationModuleTest(extraIncludes = ["common"])
+@Import(TestcontainersConfiguration::class, TestClockConfiguration::class, JpaVillageRepository::class)
 @ActiveProfiles("test")
 @Transactional
 class JpaVillageRepositoryTest {
@@ -31,10 +34,19 @@ class JpaVillageRepositoryTest {
     @Autowired
     private lateinit var entityManager: EntityManager
 
+    @Autowired
+    private lateinit var clock: TestClock
+
     private val createdAt = Instant.parse("2026-11-01T00:00:00Z")
+    private val now = Instant.parse("2026-12-01T00:00:00Z")
+
+    @BeforeEach
+    fun setUp() {
+        clock.setTo(now)
+    }
 
     private fun createVillage(ownerId: Long = 1L, name: String = "행복마을"): Village =
-        Village.create(ownerId, VillageName(name), ownedVillageCount = 0, createdAt = createdAt)
+        Village.create(ownerId, VillageName(name), ownedVillageCount = 0, joinedAt = createdAt)
 
     private fun saveAndClear(village: Village = createVillage()): Village =
         villageRepository.save(village).also { flushAndClear() }
@@ -53,8 +65,6 @@ class JpaVillageRepositoryTest {
         found.ownerId shouldBe 1L
         found.villageName shouldBe VillageName("행복마을")
         found.residents shouldContainExactlyInAnyOrder listOf(Resident(1L, createdAt))
-        found.createdAt shouldBe createdAt
-        found.updatedAt shouldBe createdAt
     }
 
     @Test
@@ -73,14 +83,51 @@ class JpaVillageRepositoryTest {
 
     @Test
     fun `나간 주민은 주민 목록에서 삭제된다`() {
-        val village = createVillage().apply { join(2L, createdAt) }
+        val village = createVillage().also { it.join(2L, createdAt) }
         val saved = saveAndClear(village)
 
-        villageRepository.findById(saved.id)!!.leave(2L, createdAt.plusSeconds(60))
+        villageRepository.findById(saved.id)!!.leave(2L)
         flushAndClear()
 
         villageRepository.findById(saved.id)!!.residents shouldContainExactlyInAnyOrder listOf(Resident(1L, createdAt))
     }
+
+    // ---------- 생성 시각, 수정 시각 (JPA Auditing) ----------
+
+    @Test
+    fun `저장하면 생성 시각과 수정 시각이 현재 시각으로 입력된다`() {
+        val saved = saveAndClear()
+
+        val found = villageRepository.findById(saved.id)!!
+        found.createdAt shouldBe now
+        found.updatedAt shouldBe now
+    }
+
+    @Test
+    fun `주민이 참여하면 마을의 수정 시각만 갱신되고 생성 시각은 그대로다`() {
+        val saved = saveAndClear()
+        clock.advanceSeconds(60)
+
+        villageRepository.findById(saved.id)!!.join(2L, now.plusSeconds(60))
+        flushAndClear()
+
+        val found = villageRepository.findById(saved.id)!!
+        found.createdAt shouldBe now
+        found.updatedAt shouldBe now.plusSeconds(60)
+    }
+
+    @Test
+    fun `주민이 나가면 마을의 수정 시각이 갱신된다`() {
+        val saved = saveAndClear(createVillage().also { it.join(2L, createdAt) })
+        clock.advanceSeconds(60)
+
+        villageRepository.findById(saved.id)!!.leave(2L)
+        flushAndClear()
+
+        villageRepository.findById(saved.id)!!.updatedAt shouldBe now.plusSeconds(60)
+    }
+
+    // ---------- 버전 ----------
 
     @Test
     fun `마을을 수정하면 버전이 올라간다`() {

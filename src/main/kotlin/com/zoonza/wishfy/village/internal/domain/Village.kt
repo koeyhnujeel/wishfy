@@ -2,9 +2,13 @@ package com.zoonza.wishfy.village.internal.domain
 
 import com.zoonza.wishfy.common.error.BusinessException
 import jakarta.persistence.*
+import org.springframework.data.annotation.CreatedDate
+import org.springframework.data.annotation.LastModifiedDate
+import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Instant
 
 @Entity
+@EntityListeners(AuditingEntityListener::class)
 @Table(
     name = "villages",
     indexes = [Index(name = "idx_villages_owner_id", columnList = "owner_id")]
@@ -29,15 +33,19 @@ class Village(
         ]
     )
     val residents: MutableSet<Resident>,
-
-    @Column(nullable = false, updatable = false)
-    val createdAt: Instant,
-
-    @Column(nullable = false)
-    var updatedAt: Instant,
 ) {
     @Version
     var version: Long = 0L
+        protected set
+
+    @CreatedDate
+    @Column(nullable = false, updatable = false)
+    lateinit var createdAt: Instant
+        protected set
+
+    @LastModifiedDate
+    @Column(nullable = false)
+    lateinit var updatedAt: Instant
         protected set
 
     fun join(memberId: Long, joinedAt: Instant = Instant.now()) {
@@ -50,16 +58,14 @@ class Village(
         }
 
         this.residents.add(Resident(memberId, joinedAt))
-        this.updatedAt = joinedAt
     }
 
-    fun leave(memberId: Long, leaveAt: Instant = Instant.now()) {
+    fun leave(memberId: Long) {
         if (ownerId == memberId) {
             throw BusinessException(VillageErrorCode.OWNER_CANNOT_LEAVE)
         }
 
         this.residents.removeIf { it.isSameMember(memberId) }
-        this.updatedAt = leaveAt
     }
 
     companion object {
@@ -70,7 +76,7 @@ class Village(
             ownerId: Long,
             villageName: VillageName,
             ownedVillageCount: Long,
-            createdAt: Instant = Instant.now(),
+            joinedAt: Instant = Instant.now(),
         ): Village {
             if (ownedVillageCount >= MAX_VILLAGES_PER_OWNER) {
                 throw BusinessException(VillageErrorCode.CREATION_LIMIT_REACHED)
@@ -79,9 +85,7 @@ class Village(
             return Village(
                 ownerId = ownerId,
                 villageName = villageName,
-                residents = mutableSetOf(Resident(ownerId, createdAt)),
-                createdAt = createdAt,
-                updatedAt = createdAt
+                residents = mutableSetOf(Resident(ownerId, joinedAt))
             )
         }
     }

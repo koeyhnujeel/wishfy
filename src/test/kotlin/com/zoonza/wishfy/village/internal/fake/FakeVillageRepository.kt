@@ -29,7 +29,5 @@ class FakeVillageRepository : VillageRepository {
         ownerId = ownerId,
         villageName = villageName,
         residents = residents,
-        createdAt = createdAt,
-        updatedAt = updatedAt,
     )
 }

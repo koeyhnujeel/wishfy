@@ -14,14 +14,11 @@ object VillageFixture {
         ownerId: Long = 1L,
         name: String = "행복마을",
         residentIds: List<Long> = listOf(ownerId),
-        createdAt: Instant = Instant.parse("2026-11-01T00:00:00Z"),
-        updatedAt: Instant = createdAt,
+        joinedAt: Instant = Instant.parse("2026-11-01T00:00:00Z"),
     ): Village = Village(
         id = id,
         ownerId = ownerId,
         villageName = VillageName(name),
-        residents = residentIds.map { Resident(it, createdAt) }.toMutableSet(),
-        createdAt = createdAt,
-        updatedAt = updatedAt,
+        residents = residentIds.map { Resident(it, joinedAt) }.toMutableSet(),
     )
 }

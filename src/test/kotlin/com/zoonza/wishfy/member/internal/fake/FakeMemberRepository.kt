@@ -30,8 +30,6 @@ class FakeMemberRepository : MemberRepository {
         loginId = loginId,
         encodedPassword = encodedPassword,
         nickname = nickname,
-        role = role,
-        createdAt = createdAt,
-        updatedAt = updatedAt
+        role = role
     )
 }

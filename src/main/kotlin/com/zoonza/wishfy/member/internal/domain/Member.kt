@@ -2,9 +2,13 @@ package com.zoonza.wishfy.member.internal.domain
 
 import com.zoonza.wishfy.common.error.BusinessException
 import jakarta.persistence.*
+import org.springframework.data.annotation.CreatedDate
+import org.springframework.data.annotation.LastModifiedDate
+import org.springframework.data.jpa.domain.support.AuditingEntityListener
 import java.time.Instant
 
 @Entity
+@EntityListeners(AuditingEntityListener::class)
 @Table(
     name = "members",
     uniqueConstraints = [UniqueConstraint(name = "uk_members_login_id", columnNames = ["login_id"])]
@@ -25,17 +29,20 @@ class Member(
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    val role: MemberRole,
-
-    @Column(nullable = false, updatable = false)
-    val createdAt: Instant,
-
-    @Column(nullable = false)
-    var updatedAt: Instant
+    val role: MemberRole
 ) {
+    @CreatedDate
+    @Column(nullable = false, updatable = false)
+    lateinit var createdAt: Instant
+        protected set
+
+    @LastModifiedDate
+    @Column(nullable = false)
+    lateinit var updatedAt: Instant
+        protected set
+
     fun changeNickname(newNickname: Nickname) {
         this.nickname = newNickname
-        this.updatedAt = Instant.now()
     }
 
     fun changePassword(
@@ -48,7 +55,6 @@ class Member(
         }
 
         this.encodedPassword = passwordEncoder.encode(newPassword.value)
-        this.updatedAt = Instant.now()
     }
 
     fun verifyPassword(input: String, passwordEncoder: PasswordEncoder): Boolean =
@@ -60,16 +66,11 @@ class Member(
             rawPassword: RawPassword,
             nickname: Nickname,
             passwordEncoder: PasswordEncoder
-        ): Member {
-            val now = Instant.now()
-            return Member(
-                loginId = loginId,
-                encodedPassword = passwordEncoder.encode(rawPassword.value),
-                nickname = nickname,
-                role = MemberRole.MEMBER,
-                createdAt = now,
-                updatedAt = now
-            )
-        }
+        ): Member = Member(
+            loginId = loginId,
+            encodedPassword = passwordEncoder.encode(rawPassword.value),
+            nickname = nickname,
+            role = MemberRole.MEMBER
+        )
     }
 }
