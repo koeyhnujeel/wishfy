@@ -1,4 +1,4 @@
-package com.zoonza.wishfy.auth.internal.infrastructure.redis
+package com.zoonza.wishfy.auth.internal.infrastructure.persistence
 
 import com.zoonza.wishfy.auth.internal.application.port.out.RefreshTokenStore
 import com.zoonza.wishfy.auth.internal.config.TokenProperties
