@@ -1,15 +1,36 @@
 package com.zoonza.wishfy.member.internal.domain
 
 import com.zoonza.wishfy.common.error.BusinessException
+import jakarta.persistence.*
 import java.time.Instant
 
+@Entity
+@Table(
+    name = "members",
+    uniqueConstraints = [UniqueConstraint(name = "uk_members_login_id", columnNames = ["login_id"])]
+)
 class Member(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0L,
+
+    @Embedded
     val loginId: LoginId,
+
+    @Column(nullable = false)
     var encodedPassword: String,
+
+    @Embedded
     var nickname: Nickname,
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
     val role: MemberRole,
+
+    @Column(nullable = false, updatable = false)
     val createdAt: Instant,
+
+    @Column(nullable = false)
     var updatedAt: Instant
 ) {
     fun changeNickname(newNickname: Nickname) {
