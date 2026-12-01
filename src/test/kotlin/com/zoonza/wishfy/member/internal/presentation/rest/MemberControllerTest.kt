@@ -1,0 +1,224 @@
+package com.zoonza.wishfy.member.internal.presentation.rest
+
+import com.zoonza.wishfy.PermitAllSecurityConfiguration
+import com.zoonza.wishfy.member.internal.application.MemberCommandService
+import com.zoonza.wishfy.member.internal.domain.LoginId
+import com.zoonza.wishfy.member.internal.domain.Nickname
+import com.zoonza.wishfy.member.internal.fake.FakeMemberRepository
+import com.zoonza.wishfy.member.internal.fake.FakePasswordEncoder
+import com.zoonza.wishfy.member.internal.fixture.MemberFixture.member
+import com.zoonza.wishfy.member.internal.presentation.rest.dto.RegisterMemberRequest
+import com.zoonza.wishfy.member.internal.presentation.rest.dto.UpdateNicknameRequest
+import com.zoonza.wishfy.member.internal.presentation.rest.dto.UpdatePasswordRequest
+import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.CsvSource
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.context.annotation.Bean
+import org.springframework.context.annotation.Import
+import org.springframework.http.MediaType
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.patch
+import org.springframework.test.web.servlet.post
+import tools.jackson.databind.ObjectMapper
+
+@WebMvcTest(MemberController::class)
+@Import(PermitAllSecurityConfiguration::class, MemberControllerTest.TestConfig::class)
+@ActiveProfiles("test")
+class MemberControllerTest {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
+
+    @Autowired
+    private lateinit var memberRepository: FakeMemberRepository
+
+    @Autowired
+    private lateinit var passwordEncoder: FakePasswordEncoder
+    
+    @BeforeEach
+    fun setUp() {
+        memberRepository.clear()
+    }
+
+    private fun register(loginId: String = "zoonza", password: String = "password1234", nickname: String = "준자") =
+        mockMvc.post("/api/members") {
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(RegisterMemberRequest(loginId, password, nickname))
+        }
+
+    private fun asMember(memberId: Long) = jwt().jwt { it.subject(memberId.toString()) }
+
+    private fun updateNickname(nickname: String, memberId: Long = 1L): ResultActionsDsl =
+        mockMvc.patch("/api/members/me/nickname") {
+            with(asMember(memberId))
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(UpdateNicknameRequest(nickname))
+        }
+
+    private fun updatePassword(currentPassword: String, newPassword: String, memberId: Long = 1L): ResultActionsDsl =
+        mockMvc.patch("/api/members/me/password") {
+            with(asMember(memberId))
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(UpdatePasswordRequest(currentPassword, newPassword))
+        }
+
+    @Nested
+    @DisplayName("회원가입")
+    inner class Register {
+        @Test
+        fun `회원가입하면 201을 응답하고 회원이 저장된다`() {
+            register().andExpect {
+                status { isCreated() }
+            }
+
+            val member = memberRepository.findByLoginId(LoginId("zoonza")).shouldNotBeNull()
+            member.nickname shouldBe Nickname("준자")
+            passwordEncoder.matches("password1234", member.encodedPassword) shouldBe true
+        }
+
+        @Test
+        fun `이미 사용 중인 아이디로는 가입할 수 없다`() {
+            register()
+
+            register(nickname = "다른사람").andExpect {
+                status { isConflict() }
+                jsonPath("$.code") { value("MEMBER-001") }
+            }
+        }
+
+        @ParameterizedTest
+        @CsvSource(
+            "zz, password1234, 준자, MEMBER-004",
+            "zoonza, password, 준자, MEMBER-005",
+            "zoonza, password1234, 준자!, MEMBER-006",
+        )
+        fun `아이디 비밀번호 닉네임 형식이 틀리면 400과 필드별 에러 코드를 응답한다`(
+            loginId: String,
+            password: String,
+            nickname: String,
+            code: String,
+        ) {
+            register(loginId, password, nickname).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value(code) }
+            }
+
+            memberRepository.count() shouldBe 0
+        }
+
+        @Test
+        fun `가입 요청에 빈 값이 있으면 400을 응답한다`() {
+            register(nickname = " ").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("COMMON-001") }
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("닉네임 변경")
+    inner class UpdateNickname {
+        @Test
+        fun `로그인한 회원의 닉네임을 변경하면 204를 응답한다`() {
+            memberRepository.save(member(id = 1L, nickname = "준자"))
+
+            updateNickname("새닉네임").andExpect {
+                status { isNoContent() }
+            }
+
+            memberRepository.findById(1L)!!.nickname shouldBe Nickname("새닉네임")
+        }
+
+        @Test
+        fun `다른 회원의 닉네임은 바뀌지 않는다`() {
+            memberRepository.save(member(id = 1L, loginId = "zoonza", nickname = "준자"))
+            memberRepository.save(member(id = 2L, loginId = "other", nickname = "다른사람"))
+
+            updateNickname("새닉네임", memberId = 2L)
+
+            memberRepository.findById(1L)!!.nickname shouldBe Nickname("준자")
+            memberRepository.findById(2L)!!.nickname shouldBe Nickname("새닉네임")
+        }
+
+        @Test
+        fun `새 닉네임 형식이 틀리면 400을 응답한다`() {
+            memberRepository.save(member(id = 1L))
+
+            updateNickname("준자!").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("MEMBER-006") }
+            }
+        }
+
+        @Test
+        fun `회원 정보가 없으면 404를 응답한다`() {
+            updateNickname("새닉네임", memberId = 999L).andExpect {
+                status { isNotFound() }
+                jsonPath("$.code") { value("MEMBER-002") }
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("비밀번호 변경")
+    inner class UpdatePassword {
+        private val currentPassword = "oldPassword1234"
+
+        @BeforeEach
+        fun saveMember() {
+            memberRepository.save(member(id = 1L, encodedPassword = passwordEncoder.encode(currentPassword)))
+        }
+
+        @Test
+        fun `현재 비밀번호가 맞으면 비밀번호를 변경하고 204를 응답한다`() {
+            updatePassword(currentPassword, "newPassword1234").andExpect {
+                status { isNoContent() }
+            }
+
+            passwordEncoder.matches("newPassword1234", memberRepository.findById(1L)!!.encodedPassword) shouldBe true
+        }
+
+        @Test
+        fun `현재 비밀번호가 틀리면 400을 응답한다`() {
+            updatePassword("wrongPassword1234", "newPassword1234").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("MEMBER-003") }
+            }
+        }
+
+        @Test
+        fun `새 비밀번호 형식이 틀리면 400을 응답한다`() {
+            updatePassword(currentPassword, "123456").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("MEMBER-005") }
+            }
+        }
+    }
+
+    @TestConfiguration
+    class TestConfig {
+        @Bean
+        fun fakeMemberRepository() = FakeMemberRepository()
+
+        @Bean
+        fun fakePasswordEncoder() = FakePasswordEncoder()
+
+        @Bean
+        fun memberCommandService(memberRepository: FakeMemberRepository, passwordEncoder: FakePasswordEncoder) =
+            MemberCommandService(passwordEncoder, memberRepository)
+    }
+}

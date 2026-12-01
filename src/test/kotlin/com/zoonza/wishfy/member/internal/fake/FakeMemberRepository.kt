@@ -25,6 +25,11 @@ class FakeMemberRepository : MemberRepository {
 
     fun count(): Int = members.size
 
+    fun clear() {
+        members.clear()
+        sequence = 0L
+    }
+
     private fun Member.withId(id: Long): Member = Member(
         id = id,
         loginId = loginId,
