@@ -9,7 +9,7 @@ import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
 import com.zoonza.wishfy.village.internal.fixture.CreateVillageCommandFixture.createVillageCommand
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.BeforeEach
@@ -40,7 +40,7 @@ class VillageCommandServiceTest {
         villageCommandService.create(createVillageCommand(ownerId = 1L))
 
         val village = villageRepository.findAllByOwnerId(1L).single()
-        village.residents.map { it.memberId } shouldContainExactly listOf(1L)
+        village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L)
     }
 
     @Test
@@ -96,7 +96,7 @@ class VillageCommandServiceTest {
         villageCommandService.join(JoinVillageCommand(villageId = 1L, memberId = 2L))
 
         villageRepository.findById(1L).shouldNotBeNull()
-            .residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
+            .residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L, 2L)
     }
 
     @Test
@@ -128,7 +128,7 @@ class VillageCommandServiceTest {
         villageCommandService.leave(LeaveVillageCommand(villageId = 1L, memberId = 2L))
 
         villageRepository.findById(1L).shouldNotBeNull()
-            .residents.map { it.memberId } shouldContainExactly listOf(1L)
+            .residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L)
     }
 
     @Test

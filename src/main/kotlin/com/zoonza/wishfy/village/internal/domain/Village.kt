@@ -1,16 +1,45 @@
 package com.zoonza.wishfy.village.internal.domain
 
 import com.zoonza.wishfy.common.error.BusinessException
+import jakarta.persistence.*
 import java.time.Instant
 
+@Entity
+@Table(
+    name = "villages",
+    indexes = [Index(name = "idx_villages_owner_id", columnList = "owner_id")]
+)
 class Village(
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     val id: Long = 0L,
+
+    @Column(nullable = false)
     var ownerId: Long,
+
+    @Embedded
     var villageName: VillageName,
-    val residents: MutableList<Resident>,
+
+    @ElementCollection
+    @CollectionTable(
+        name = "village_residents",
+        joinColumns = [JoinColumn(name = "village_id")],
+        uniqueConstraints = [
+            UniqueConstraint(name = "uk_village_residents_village_member", columnNames = ["village_id", "member_id"])
+        ]
+    )
+    val residents: MutableSet<Resident>,
+
+    @Column(nullable = false, updatable = false)
     val createdAt: Instant,
+
+    @Column(nullable = false)
     var updatedAt: Instant,
 ) {
+    @Version
+    var version: Long = 0L
+        protected set
+
     fun join(memberId: Long, joinedAt: Instant = Instant.now()) {
         if (this.residents.any { it.isSameMember(memberId) }) {
             throw BusinessException(VillageErrorCode.ALREADY_RESIDENT)
@@ -50,7 +79,7 @@ class Village(
             return Village(
                 ownerId = ownerId,
                 villageName = villageName,
-                residents = mutableListOf(Resident(ownerId, createdAt)),
+                residents = mutableSetOf(Resident(ownerId, createdAt)),
                 createdAt = createdAt,
                 updatedAt = createdAt
             )

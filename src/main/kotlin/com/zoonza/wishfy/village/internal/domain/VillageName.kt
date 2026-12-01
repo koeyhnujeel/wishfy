@@ -1,6 +1,13 @@
 package com.zoonza.wishfy.village.internal.domain
 
-data class VillageName(val value: String) {
+import jakarta.persistence.Column
+import jakarta.persistence.Embeddable
+
+@Embeddable
+data class VillageName(
+    @Column(name = "name", nullable = false, length = MAX_LENGTH)
+    val value: String
+) {
     init {
         require(PATTERN.matches(value)) {
             "마을 이름은 한글, 영문, 숫자로 구성된 ${MIN_LENGTH}~${MAX_LENGTH}자여야 합니다."

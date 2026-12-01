@@ -3,7 +3,7 @@ package com.zoonza.wishfy.village.internal.domain
 import com.zoonza.wishfy.common.error.BusinessException
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import io.kotest.assertions.throwables.shouldThrow
-import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.Test
@@ -29,7 +29,7 @@ class VillageTest {
     fun `마을을 생성하면 촌장이 첫 번째 주민으로 참여한다`() {
         val village = Village.create(ownerId = 1L, villageName = VillageName("행복마을"), ownedVillageCount = 0)
 
-        village.residents.map { it.memberId } shouldContainExactly listOf(1L)
+        village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L)
     }
 
     @Test
@@ -70,7 +70,7 @@ class VillageTest {
 
         village.join(memberId = 2L, joinedAt = joinedAt)
 
-        village.residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
+        village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L, 2L)
     }
 
     @Test
@@ -147,7 +147,7 @@ class VillageTest {
 
         village.leave(memberId = 2L, leaveAt = leftAt)
 
-        village.residents.map { it.memberId } shouldContainExactly listOf(1L, 3L)
+        village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L, 3L)
     }
 
     @Test
@@ -184,7 +184,7 @@ class VillageTest {
 
         runCatching { village.leave(memberId = 1L, leaveAt = leftAt) }
 
-        village.residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
+        village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L, 2L)
         village.updatedAt shouldBe beforeUpdatedAt
     }
 
@@ -194,7 +194,7 @@ class VillageTest {
 
         village.leave(memberId = 99L, leaveAt = leftAt)
 
-        village.residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
+        village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L, 2L)
     }
 
     @Test
@@ -204,6 +204,6 @@ class VillageTest {
 
         village.join(memberId = 2L, joinedAt = joinedAt)
 
-        village.residents.map { it.memberId } shouldContainExactly listOf(1L, 2L)
+        village.residents.map { it.memberId } shouldContainExactlyInAnyOrder listOf(1L, 2L)
     }
 }

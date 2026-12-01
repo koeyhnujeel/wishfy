@@ -20,7 +20,7 @@ object VillageFixture {
         id = id,
         ownerId = ownerId,
         villageName = VillageName(name),
-        residents = residentIds.map { Resident(it, createdAt) }.toMutableList(),
+        residents = residentIds.map { Resident(it, createdAt) }.toMutableSet(),
         createdAt = createdAt,
         updatedAt = updatedAt,
     )
