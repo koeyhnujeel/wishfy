@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.auth.internal.presentation.security
 
+import com.zoonza.wishfy.common.web.CurrentMemberId
 import com.zoonza.wishfy.auth.internal.config.JwtConfig
 import com.zoonza.wishfy.auth.internal.config.SecurityConfig
 import com.zoonza.wishfy.auth.internal.config.TokenProperties
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.test.context.TestComponent
 import org.springframework.boot.test.context.TestConfiguration
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Import
@@ -22,7 +24,9 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.get
+import org.springframework.test.web.servlet.post
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RestController
 import java.time.Clock
 import java.time.Duration
@@ -69,6 +73,16 @@ class SecurityExceptionHandlingTest {
                 jsonPath("$.authorities") { value(hasItem("ROLE_ADMIN")) }
             }
         }
+
+        @Test
+        fun `@CurrentMemberId로 액세스 토큰의 회원 id를 받는다`() {
+            mockMvc.get("/test/current-member-id") {
+                header(HttpHeaders.AUTHORIZATION, "Bearer ${accessToken()}")
+            }.andExpect {
+                status { isOk() }
+                content { string("1") }
+            }
+        }
     }
 
     @Nested
@@ -105,6 +119,14 @@ class SecurityExceptionHandlingTest {
                 jsonPath("$.code") { value("AUTH-003") }
             }
         }
+
+        @Test
+        fun `인증 없이 호출되는 공개 경로에서 @CurrentMemberId를 쓰면 401과 에러 코드를 응답한다`() {
+            mockMvc.post(PUBLIC_PATH).andExpect {
+                status { isUnauthorized() }
+                jsonPath("$.code") { value("AUTH-003") }
+            }
+        }
     }
 
     @Nested
@@ -123,6 +145,8 @@ class SecurityExceptionHandlingTest {
         }
     }
 
+    // 테스트 전용 컨트롤러가 다른 테스트의 컴포넌트 스캔에 잡히지 않도록 @TestComponent를 붙인다.
+    @TestComponent
     @RestController
     class TestController {
         @GetMapping("/test/authorities")
@@ -131,6 +155,13 @@ class SecurityExceptionHandlingTest {
             "authorities" to authentication.authorities.map { it.authority },
         )
 
+        @GetMapping("/test/current-member-id")
+        fun currentMemberId(@CurrentMemberId memberId: Long): Long = memberId
+
+        // 공개 경로(SecurityConfig의 permitAll)에 @CurrentMemberId를 잘못 쓴 경우를 흉내 낸다.
+        @PostMapping(PUBLIC_PATH)
+        fun publicEndpoint(@CurrentMemberId memberId: Long): Long = memberId
+
         @GetMapping("/test/access-denied")
         fun accessDenied(): String = throw AccessDeniedException("denied")
     }
@@ -138,4 +169,8 @@ class SecurityExceptionHandlingTest {
     @TestConfiguration
     @EnableConfigurationProperties(TokenProperties::class)
     class TestConfig
+
+    companion object {
+        private const val PUBLIC_PATH = "/api/auth/logout"
+    }
 }

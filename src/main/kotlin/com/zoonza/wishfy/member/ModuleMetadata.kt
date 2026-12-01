@@ -4,7 +4,8 @@ import org.springframework.modulith.ApplicationModule
 
 @ApplicationModule(
     allowedDependencies = [
-        "common::error"
+        "common::error",
+        "common::web"
     ]
 )
 class ModuleMetadata {
