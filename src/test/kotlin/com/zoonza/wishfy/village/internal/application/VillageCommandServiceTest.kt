@@ -31,10 +31,11 @@ class VillageCommandServiceTest {
     @DisplayName("마을 생성")
     inner class Create {
         @Test
-        fun `마을을 생성하면 마을이 저장된다`() {
-            villageCommandService.create(createVillageCommand(ownerId = 1L, villageName = "행복마을"))
+        fun `마을을 생성하면 마을이 저장되고 마을 id를 돌려준다`() {
+            val villageId = villageCommandService.create(createVillageCommand(ownerId = 1L, villageName = "행복마을"))
 
-            val village = villageRepository.findAllByOwnerId(1L).single()
+            val village = villageRepository.findById(villageId).shouldNotBeNull()
+            village.ownerId shouldBe 1L
             village.villageName shouldBe VillageName("행복마을")
         }
 

@@ -15,12 +15,12 @@ import org.springframework.transaction.annotation.Transactional
 class VillageCommandService(
     private val villageRepository: VillageRepository,
 ) {
-    fun create(command: CreateVillageCommand) {
+    fun create(command: CreateVillageCommand): Long {
         val villageName = VillageName(command.villageName)
         val count = villageRepository.countByOwnerId(command.ownerId)
         val village = Village.create(command.ownerId, villageName, count)
 
-        villageRepository.save(village)
+        return villageRepository.save(village).id
     }
 
     @Transactional

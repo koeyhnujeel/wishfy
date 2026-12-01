@@ -24,6 +24,11 @@ class FakeVillageRepository : VillageRepository {
 
     fun count(): Int = villages.size
 
+    fun clear() {
+        villages.clear()
+        sequence = 0L
+    }
+
     private fun Village.withId(id: Long): Village = Village(
         id = id,
         ownerId = ownerId,
