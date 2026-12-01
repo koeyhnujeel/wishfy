@@ -1,8 +1,8 @@
 package com.zoonza.wishfy.village.internal.infrastructure.persistence
 
+import com.zoonza.wishfy.MySqlContainerConfiguration
 import com.zoonza.wishfy.TestClock
 import com.zoonza.wishfy.TestClockConfiguration
-import com.zoonza.wishfy.TestcontainersConfiguration
 import com.zoonza.wishfy.village.internal.domain.Resident
 import com.zoonza.wishfy.village.internal.domain.Village
 import com.zoonza.wishfy.village.internal.domain.VillageName
@@ -25,7 +25,7 @@ import org.springframework.transaction.annotation.Transactional
 import java.time.Instant
 
 @ApplicationModuleTest(extraIncludes = ["config"])
-@Import(TestcontainersConfiguration::class, TestClockConfiguration::class)
+@Import(MySqlContainerConfiguration::class, TestClockConfiguration::class)
 @ActiveProfiles("test")
 @Transactional
 class JpaVillageRepositoryTest {

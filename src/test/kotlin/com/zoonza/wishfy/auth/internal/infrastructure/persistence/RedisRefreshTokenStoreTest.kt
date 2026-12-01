@@ -1,5 +1,6 @@
 package com.zoonza.wishfy.auth.internal.infrastructure.persistence
 
+import com.zoonza.wishfy.RedisContainerConfiguration
 import com.zoonza.wishfy.auth.internal.fixture.TokenPropertiesFixture.tokenProperties
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldHaveSize
@@ -8,19 +9,24 @@ import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
 import io.kotest.matchers.string.shouldNotContain
-import org.junit.jupiter.api.*
-import org.springframework.data.redis.connection.RedisStandaloneConfiguration
-import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.DisplayName
+import org.junit.jupiter.api.Nested
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.data.redis.test.autoconfigure.DataRedisTest
+import org.springframework.context.annotation.Import
+import org.springframework.data.redis.core.RedisCallback
 import org.springframework.data.redis.core.StringRedisTemplate
-import org.testcontainers.containers.GenericContainer
-import org.testcontainers.junit.jupiter.Container
-import org.testcontainers.junit.jupiter.Testcontainers
-import org.testcontainers.utility.DockerImageName
 import java.time.Duration
 import java.util.concurrent.TimeUnit
 
-@Testcontainers
+@DataRedisTest
+@Import(RedisContainerConfiguration::class)
 class RedisRefreshTokenStoreTest {
+
+    @Autowired
+    private lateinit var redisTemplate: StringRedisTemplate
 
     private lateinit var refreshTokenStore: RedisRefreshTokenStore
 
@@ -28,11 +34,8 @@ class RedisRefreshTokenStoreTest {
 
     @BeforeEach
     fun setUp() {
-        connectionFactory.connection.use { it.serverCommands().flushAll() }
-        refreshTokenStore = RedisRefreshTokenStore(
-            redisTemplate,
-            tokenProperties(refreshTokenTtl = ttl),
-        )
+        redisTemplate.execute(RedisCallback { it.serverCommands().flushAll() })
+        refreshTokenStore = RedisRefreshTokenStore(redisTemplate, tokenProperties(refreshTokenTtl = ttl))
     }
 
     private fun keys(): Set<String> = redisTemplate.keys("auth:refresh:*")
@@ -145,32 +148,6 @@ class RedisRefreshTokenStoreTest {
             refreshTokenStore.revokeAll(999L)
 
             keys().shouldBeEmpty()
-        }
-    }
-
-    companion object {
-        @Container
-        @JvmStatic
-        private val redis = GenericContainer<Nothing>(DockerImageName.parse("redis:8.10.2-trixie")).apply {
-            withExposedPorts(6379)
-        }
-
-        private lateinit var connectionFactory: LettuceConnectionFactory
-        private lateinit var redisTemplate: StringRedisTemplate
-
-        @BeforeAll
-        @JvmStatic
-        fun startRedisClient() {
-            connectionFactory = LettuceConnectionFactory(
-                RedisStandaloneConfiguration(redis.host, redis.getMappedPort(6379))
-            ).apply { afterPropertiesSet(); start() }
-            redisTemplate = StringRedisTemplate(connectionFactory)
-        }
-
-        @AfterAll
-        @JvmStatic
-        fun stopRedisClient() {
-            connectionFactory.destroy()
         }
     }
 }
