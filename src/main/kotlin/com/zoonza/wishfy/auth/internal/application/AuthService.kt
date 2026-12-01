@@ -22,8 +22,8 @@ class AuthService(
         return issueTokens(authenticatedMember)
     }
 
-    fun reissue(refreshToken: String): IssuedTokens {
-        val memberId = refreshTokenStore.consume(refreshToken)
+    fun reissue(refreshToken: String?): IssuedTokens {
+        val memberId = refreshTokenStore.consume(requireRefreshToken(refreshToken))
             ?: throw BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN)
 
         val authenticatedMember = memberAuthenticator.findAuthenticatedMember(memberId)
@@ -32,7 +32,21 @@ class AuthService(
         return issueTokens(authenticatedMember)
     }
 
-    fun logout(refreshToken: String) = refreshTokenStore.revoke(refreshToken)
+    fun logout(refreshToken: String?) {
+        if (refreshToken.isNullOrBlank()) {
+            return
+        }
+
+        refreshTokenStore.revoke(refreshToken)
+    }
+
+    private fun requireRefreshToken(refreshToken: String?): String {
+        if (refreshToken.isNullOrBlank()) {
+            throw BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN)
+        }
+
+        return refreshToken
+    }
 
     private fun issueTokens(member: AuthenticatedMember): IssuedTokens = IssuedTokens(
             accessToken = accessTokenProvider.generateAccessToken(member.memberId, member.role),

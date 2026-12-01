@@ -92,6 +92,20 @@ class AuthServiceTest {
     }
 
     @Test
+    fun `리프레시 토큰이 없으면 재발급받을 수 없다`() {
+        val exception = shouldThrow<BusinessException> { authService.reissue(null) }
+
+        exception.errorCode shouldBe AuthErrorCode.INVALID_REFRESH_TOKEN
+    }
+
+    @Test
+    fun `빈 리프레시 토큰으로는 재발급받을 수 없다`() {
+        val exception = shouldThrow<BusinessException> { authService.reissue(" ") }
+
+        exception.errorCode shouldBe AuthErrorCode.INVALID_REFRESH_TOKEN
+    }
+
+    @Test
     fun `탈퇴한 회원의 리프레시 토큰으로는 재발급받을 수 없다`() {
         val loginTokens = login()
         memberAuthenticator.remove(1L)
@@ -135,5 +149,10 @@ class AuthServiceTest {
     @Test
     fun `없는 리프레시 토큰으로 로그아웃해도 예외가 나지 않는다`() {
         authService.logout("unknown-token")
+    }
+
+    @Test
+    fun `리프레시 토큰 없이 로그아웃해도 예외가 나지 않는다`() {
+        authService.logout(null)
     }
 }

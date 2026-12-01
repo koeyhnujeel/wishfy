@@ -14,6 +14,10 @@ class FakeMemberAuthenticator : MemberAuthenticator {
         members.remove(memberId)
     }
 
+    fun clear() {
+        members.clear()
+    }
+
     override fun authenticate(loginId: String, password: String): AuthenticatedMember? =
         members.values
             .find { it.loginId == loginId && it.password == password }

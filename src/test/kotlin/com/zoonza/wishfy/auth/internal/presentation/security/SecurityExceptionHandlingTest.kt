@@ -1,0 +1,133 @@
+package com.zoonza.wishfy.auth.internal.presentation.security
+
+import com.zoonza.wishfy.auth.internal.config.JwtConfig
+import com.zoonza.wishfy.auth.internal.config.SecurityConfig
+import com.zoonza.wishfy.auth.internal.config.TokenProperties
+import com.zoonza.wishfy.auth.internal.infrastructure.security.JwtAccessTokenProvider
+import org.hamcrest.Matchers.hasItem
+import org.junit.jupiter.api.Test
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.context.properties.EnableConfigurationProperties
+import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.context.annotation.Import
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
+import org.springframework.security.access.AccessDeniedException
+import org.springframework.security.core.Authentication
+import org.springframework.security.oauth2.jwt.JwtEncoder
+import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
+import org.springframework.test.context.ActiveProfiles
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
+import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.RestController
+import java.time.Clock
+import java.time.Duration
+import java.time.Instant
+import java.time.ZoneId
+
+@WebMvcTest(SecurityExceptionHandlingTest.TestController::class)
+@Import(
+    SecurityConfig::class,
+    JwtConfig::class,
+    ErrorResponseWriter::class,
+    RestAuthenticationEntryPoint::class,
+    RestAccessDeniedHandler::class,
+    SecurityExceptionHandlingTest.TestConfig::class,
+    SecurityExceptionHandlingTest.TestController::class,
+)
+@ActiveProfiles("test")
+class SecurityExceptionHandlingTest {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @Autowired
+    private lateinit var jwtEncoder: JwtEncoder
+
+    @Autowired
+    private lateinit var tokenProperties: TokenProperties
+
+    private fun accessToken(issuedAt: Instant = Instant.now(), role: String = "MEMBER"): String =
+        JwtAccessTokenProvider(Clock.fixed(issuedAt, ZoneId.of("Asia/Seoul")), jwtEncoder, tokenProperties)
+            .generateAccessToken(memberId = 1L, role = role)
+
+    // ---------- 인증 성공 ----------
+
+    @Test
+    fun `발급한 액세스 토큰으로 호출하면 통과하고 역할이 ROLE_ 권한으로 매핑된다`() {
+        mockMvc.get("/test/authorities") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer ${accessToken(role = "ADMIN")}")
+        }.andExpect {
+            status { isOk() }
+            jsonPath("$.name") { value("1") }
+            // Spring Security 7은 FACTOR_BEARER 권한도 함께 붙이고 순서는 보장되지 않는다.
+            jsonPath("$.authorities") { value(hasItem("ROLE_ADMIN")) }
+        }
+    }
+
+    // ---------- 401 (AuthenticationEntryPoint) ----------
+
+    @Test
+    fun `액세스 토큰 없이 인증이 필요한 API를 호출하면 401과 에러 응답을 JSON으로 내려준다`() {
+        mockMvc.get("/test/authorities").andExpect {
+            status { isUnauthorized() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
+            jsonPath("$.code") { value("AUTH-003") }
+            jsonPath("$.message") { value("로그인이 필요합니다.") }
+        }
+    }
+
+    @Test
+    fun `위조된 액세스 토큰으로 호출하면 401과 에러 코드를 응답한다`() {
+        mockMvc.get("/test/authorities") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer invalid-token")
+        }.andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.code") { value("AUTH-003") }
+        }
+    }
+
+    @Test
+    fun `만료된 액세스 토큰으로 호출하면 401과 에러 코드를 응답한다`() {
+        val expiredToken = accessToken(issuedAt = Instant.now().minus(tokenProperties.accessTokenTtl).minus(Duration.ofHours(1)))
+
+        mockMvc.get("/test/authorities") {
+            header(HttpHeaders.AUTHORIZATION, "Bearer $expiredToken")
+        }.andExpect {
+            status { isUnauthorized() }
+            jsonPath("$.code") { value("AUTH-003") }
+        }
+    }
+
+    // ---------- 403 (AccessDeniedHandler) ----------
+
+    @Test
+    fun `인증은 됐지만 접근이 거부되면 403과 에러 응답을 JSON으로 내려준다`() {
+        mockMvc.get("/test/access-denied") {
+            with(jwt())
+        }.andExpect {
+            status { isForbidden() }
+            content { contentTypeCompatibleWith(MediaType.APPLICATION_JSON) }
+            jsonPath("$.code") { value("AUTH-004") }
+            jsonPath("$.message") { value("접근 권한이 없습니다.") }
+        }
+    }
+
+    @RestController
+    class TestController {
+        @GetMapping("/test/authorities")
+        fun authorities(authentication: Authentication): Map<String, Any> = mapOf(
+            "name" to authentication.name,
+            "authorities" to authentication.authorities.map { it.authority },
+        )
+
+        @GetMapping("/test/access-denied")
+        fun accessDenied(): String = throw AccessDeniedException("denied")
+    }
+
+    @TestConfiguration
+    @EnableConfigurationProperties(TokenProperties::class)
+    class TestConfig
+}

@@ -1,0 +1,21 @@
+package com.zoonza.wishfy.common.error
+
+import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.annotation.ExceptionHandler
+import org.springframework.web.bind.annotation.RestControllerAdvice
+
+@RestControllerAdvice
+class GlobalExceptionHandler {
+    @ExceptionHandler(BusinessException::class)
+    fun handleBusinessException(exception: BusinessException): ResponseEntity<ErrorResponse> =
+        toResponse(exception.errorCode)
+
+    @ExceptionHandler(MethodArgumentNotValidException::class, HttpMessageNotReadableException::class)
+    fun handleInvalidInput(exception: Exception): ResponseEntity<ErrorResponse> =
+        toResponse(CommonErrorCode.INVALID_INPUT)
+
+    private fun toResponse(errorCode: ErrorCode): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(errorCode.status).body(ErrorResponse.from(errorCode))
+}

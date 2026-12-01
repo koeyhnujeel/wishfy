@@ -1,5 +1,8 @@
 package com.zoonza.wishfy.auth.internal.config
 
+import com.zoonza.wishfy.auth.internal.presentation.security.PublicEndpointBearerTokenResolver
+import com.zoonza.wishfy.auth.internal.presentation.security.RestAccessDeniedHandler
+import com.zoonza.wishfy.auth.internal.presentation.security.RestAuthenticationEntryPoint
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.http.HttpMethod
@@ -10,10 +13,16 @@ import org.springframework.security.config.http.SessionCreationPolicy
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter
 import org.springframework.security.web.SecurityFilterChain
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher
+import org.springframework.security.web.util.matcher.OrRequestMatcher
+import org.springframework.security.web.util.matcher.RequestMatcher
 
 @Configuration(proxyBeanMethods = false)
 @EnableWebSecurity
-class SecurityConfig {
+class SecurityConfig(
+    private val authenticationEntryPoint: RestAuthenticationEntryPoint,
+    private val accessDeniedHandler: RestAccessDeniedHandler
+) {
 
     @Bean
     fun securityFilterChain(http: HttpSecurity): SecurityFilterChain {
@@ -28,16 +37,22 @@ class SecurityConfig {
             }
 
             authorizeHttpRequests {
-                authorize(HttpMethod.POST, "/api/members", permitAll)
-                authorize(HttpMethod.POST, "/api/auth/login", permitAll)
-                authorize(HttpMethod.POST, "/api/auth/reissue", permitAll)
+                authorize(PUBLIC_ENDPOINTS, permitAll)
                 authorize(anyRequest, authenticated)
             }
 
+            exceptionHandling {
+                authenticationEntryPoint = this@SecurityConfig.authenticationEntryPoint
+                accessDeniedHandler = this@SecurityConfig.accessDeniedHandler
+            }
+
             oauth2ResourceServer {
+                bearerTokenResolver = PublicEndpointBearerTokenResolver(PUBLIC_ENDPOINTS)
                 jwt {
                     jwtAuthenticationConverter = jwtAuthenticationConverter()
                 }
+                authenticationEntryPoint = this@SecurityConfig.authenticationEntryPoint
+                accessDeniedHandler = this@SecurityConfig.accessDeniedHandler
             }
         }
 
@@ -56,6 +71,15 @@ class SecurityConfig {
     }
 
     companion object {
+        private val PUBLIC_ENDPOINTS: RequestMatcher = PathPatternRequestMatcher.withDefaults().let { matcher ->
+            OrRequestMatcher(
+                matcher.matcher(HttpMethod.POST, "/api/members"),
+                matcher.matcher(HttpMethod.POST, "/api/auth/login"),
+                matcher.matcher(HttpMethod.POST, "/api/auth/reissue"),
+                matcher.matcher(HttpMethod.POST, "/api/auth/logout"),
+            )
+        }
+
         private const val ROLE_CLAIM = "role"
         private const val ROLE_PREFIX = "ROLE_"
     }

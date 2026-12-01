@@ -23,4 +23,8 @@ class FakeRefreshTokenStore : RefreshTokenStore {
     }
 
     fun contains(refreshToken: String): Boolean = refreshToken in tokens
+
+    fun clear() {
+        tokens.clear()
+    }
 }
