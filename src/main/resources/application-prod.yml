@@ -17,3 +17,9 @@ spring:
     properties:
       hibernate:
         format_sql: false
+
+auth:
+  token:
+    secret-key: ${JWT_SECRET_KEY}
+    access-token-ttl: 30m
+    refresh-token-ttl: 14d
