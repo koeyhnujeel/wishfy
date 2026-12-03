@@ -2,6 +2,7 @@ package com.zoonza.wishfy.auth.internal.application
 
 import com.zoonza.wishfy.auth.internal.application.dto.IssuedTokens
 import com.zoonza.wishfy.auth.internal.application.dto.LoginCommand
+import com.zoonza.wishfy.auth.internal.application.port.`in`.AuthUseCase
 import com.zoonza.wishfy.auth.internal.application.port.out.AccessTokenProvider
 import com.zoonza.wishfy.auth.internal.application.port.out.RefreshTokenStore
 import com.zoonza.wishfy.common.error.BusinessException
@@ -14,15 +15,16 @@ class AuthService(
     private val memberAuthenticator: MemberAuthenticator,
     private val accessTokenProvider: AccessTokenProvider,
     private val refreshTokenStore: RefreshTokenStore
-) {
-    fun login(command: LoginCommand): IssuedTokens {
+) : AuthUseCase {
+
+    override fun login(command: LoginCommand): IssuedTokens {
         val authenticatedMember = memberAuthenticator.authenticate(command.loginId, command.password)
             ?: throw BusinessException(AuthErrorCode.INVALID_CREDENTIALS)
 
         return issueTokens(authenticatedMember)
     }
 
-    fun reissue(refreshToken: String?): IssuedTokens {
+    override fun reissue(refreshToken: String?): IssuedTokens {
         val memberId = refreshTokenStore.consume(requireRefreshToken(refreshToken))
             ?: throw BusinessException(AuthErrorCode.INVALID_REFRESH_TOKEN)
 
@@ -32,7 +34,7 @@ class AuthService(
         return issueTokens(authenticatedMember)
     }
 
-    fun logout(refreshToken: String?) {
+    override fun logout(refreshToken: String?) {
         if (refreshToken.isNullOrBlank()) {
             return
         }

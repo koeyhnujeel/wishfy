@@ -5,6 +5,7 @@ import com.zoonza.wishfy.common.error.CommonErrorCode
 import com.zoonza.wishfy.member.internal.application.dto.RegisterMemberCommand
 import com.zoonza.wishfy.member.internal.application.dto.UpdateNicknameCommand
 import com.zoonza.wishfy.member.internal.application.dto.UpdatePasswordCommand
+import com.zoonza.wishfy.member.internal.application.port.`in`.MemberCommandUseCase
 import com.zoonza.wishfy.member.internal.domain.*
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -13,8 +14,9 @@ import org.springframework.transaction.annotation.Transactional
 class MemberCommandService(
     private val passwordEncoder: PasswordEncoder,
     private val memberRepository: MemberRepository
-) {
-    fun register(command: RegisterMemberCommand) {
+) : MemberCommandUseCase {
+
+    override fun register(command: RegisterMemberCommand) {
         val loginId = requireUniqueLoginId(command.loginId)
         val rawPassword = RawPassword(command.rawPassword)
         val nickname = requireUniqueNickname(command.nickname)
@@ -24,7 +26,7 @@ class MemberCommandService(
     }
 
     @Transactional
-    fun updateNickname(command: UpdateNicknameCommand) {
+    override fun updateNickname(command: UpdateNicknameCommand) {
         val member = getMemberBy(command.memberId)
         val newNickname = Nickname(command.newNickname)
 
@@ -36,7 +38,7 @@ class MemberCommandService(
     }
 
     @Transactional
-    fun updatePassword(command: UpdatePasswordCommand) {
+    override fun updatePassword(command: UpdatePasswordCommand) {
         val member = getMemberBy(command.memberId)
         val newPassword = RawPassword(command.newPassword)
 
