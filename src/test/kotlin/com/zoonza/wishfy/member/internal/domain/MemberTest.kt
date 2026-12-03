@@ -58,6 +58,14 @@ class MemberTest {
         member.nickname shouldBe Nickname("새닉네임")
     }
 
+    @Test
+    fun `닉네임은 대소문자를 구분하지 않고 비교한다`() {
+        val member = member(nickname = "Zoonza")
+
+        member.hasNicknameIgnoringCase(Nickname("zoonza")) shouldBe true
+        member.hasNicknameIgnoringCase(Nickname("zoonza_")) shouldBe false
+    }
+
     private fun memberWithPassword(rawPassword: String): Member =
         member(encodedPassword = passwordEncoder.encode(rawPassword))
 

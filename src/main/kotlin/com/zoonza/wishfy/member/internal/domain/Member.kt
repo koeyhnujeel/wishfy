@@ -11,7 +11,10 @@ import java.time.Instant
 @EntityListeners(AuditingEntityListener::class)
 @Table(
     name = "members",
-    uniqueConstraints = [UniqueConstraint(name = "uk_members_login_id", columnNames = ["login_id"])]
+    uniqueConstraints = [
+        UniqueConstraint(name = "uk_members_login_id", columnNames = ["login_id"]),
+        UniqueConstraint(name = "uk_members_nickname", columnNames = ["nickname"])
+    ]
 )
 class Member(
     @Id
@@ -44,6 +47,9 @@ class Member(
     fun changeNickname(newNickname: Nickname) {
         this.nickname = newNickname
     }
+
+    fun hasNicknameIgnoringCase(nickname: Nickname): Boolean =
+        this.nickname.value.equals(nickname.value, ignoreCase = true)
 
     fun changePassword(
         currentPassword: String,

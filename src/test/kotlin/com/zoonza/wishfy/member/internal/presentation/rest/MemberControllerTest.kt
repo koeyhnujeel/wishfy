@@ -100,6 +100,16 @@ class MemberControllerTest {
             }
         }
 
+        @Test
+        fun `이미 사용 중인 닉네임으로는 가입할 수 없다`() {
+            register()
+
+            register(loginId = "another").andExpect {
+                status { isConflict() }
+                jsonPath("$.code") { value("MEMBER-007") }
+            }
+        }
+
         @ParameterizedTest
         @CsvSource(
             "zz, password1234, 준자, MEMBER-004",
@@ -161,6 +171,17 @@ class MemberControllerTest {
             updateNickname("준자!").andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("MEMBER-006") }
+            }
+        }
+
+        @Test
+        fun `다른 회원이 사용 중인 닉네임으로 변경하면 409를 응답한다`() {
+            memberRepository.save(member(id = 1L, loginId = "zoonza", nickname = "준자"))
+            memberRepository.save(member(id = 2L, loginId = "other", nickname = "다른사람"))
+
+            updateNickname("준자", memberId = 2L).andExpect {
+                status { isConflict() }
+                jsonPath("$.code") { value("MEMBER-007") }
             }
         }
 

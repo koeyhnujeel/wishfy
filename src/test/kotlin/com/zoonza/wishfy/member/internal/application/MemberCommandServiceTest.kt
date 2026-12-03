@@ -88,12 +88,29 @@ class MemberCommandServiceTest {
         }
 
         @Test
-        fun `닉네임이 같아도 아이디가 다르면 가입할 수 있다`() {
+        fun `이미 사용 중인 닉네임으로는 가입할 수 없다`() {
             memberRepository.save(member(loginId = "zoonza", nickname = "준자"))
 
-            memberCommandService.register(registerMemberCommand(loginId = "another", nickname = "준자"))
+            val exception = shouldThrow<BusinessException> {
+                memberCommandService.register(registerMemberCommand(loginId = "another", nickname = "준자"))
+            }
 
-            memberRepository.count() shouldBe 2
+            exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
+
+            memberRepository.count() shouldBe 1
+        }
+
+        @Test
+        fun `대소문자만 다른 닉네임도 이미 사용 중인 닉네임으로 판단한다`() {
+            memberRepository.save(member(loginId = "zoonza", nickname = "Zoonza"))
+
+            val exception = shouldThrow<BusinessException> {
+                memberCommandService.register(registerMemberCommand(loginId = "another", nickname = "zoonza"))
+            }
+
+            exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
+
+            memberRepository.count() shouldBe 1
         }
 
         @Test
@@ -143,13 +160,49 @@ class MemberCommandServiceTest {
         }
 
         @Test
-        fun `다른 회원과 같은 닉네임으로도 변경할 수 있다`() {
+        fun `다른 회원이 사용 중인 닉네임으로는 변경할 수 없다`() {
             memberRepository.save(member(id = 1L, loginId = "zoonza", nickname = "준자"))
             memberRepository.save(member(id = 2L, loginId = "another", nickname = "다른사람"))
 
-            memberCommandService.updateNickname(updateNicknameCommand(memberId = 2L, newNickname = "준자"))
+            val exception = shouldThrow<BusinessException> {
+                memberCommandService.updateNickname(updateNicknameCommand(memberId = 2L, newNickname = "준자"))
+            }
 
-            memberRepository.findById(2L).shouldNotBeNull().nickname shouldBe Nickname("준자")
+            exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
+
+            memberRepository.findById(2L).shouldNotBeNull().nickname shouldBe Nickname("다른사람")
+        }
+
+        @Test
+        fun `다른 회원의 닉네임과 대소문자만 달라도 변경할 수 없다`() {
+            memberRepository.save(member(id = 1L, loginId = "zoonza", nickname = "Zoonza"))
+            memberRepository.save(member(id = 2L, loginId = "another", nickname = "다른사람"))
+
+            val exception = shouldThrow<BusinessException> {
+                memberCommandService.updateNickname(updateNicknameCommand(memberId = 2L, newNickname = "zoonza"))
+            }
+
+            exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
+
+            memberRepository.findById(2L).shouldNotBeNull().nickname shouldBe Nickname("다른사람")
+        }
+
+        @Test
+        fun `현재 닉네임과 같은 닉네임으로 변경해도 실패하지 않는다`() {
+            memberRepository.save(member(id = 1L, nickname = "준자"))
+
+            memberCommandService.updateNickname(updateNicknameCommand(memberId = 1L, newNickname = "준자"))
+
+            memberRepository.findById(1L).shouldNotBeNull().nickname shouldBe Nickname("준자")
+        }
+
+        @Test
+        fun `자기 닉네임의 대소문자만 바꿀 수 있다`() {
+            memberRepository.save(member(id = 1L, nickname = "zoonza"))
+
+            memberCommandService.updateNickname(updateNicknameCommand(memberId = 1L, newNickname = "Zoonza"))
+
+            memberRepository.findById(1L).shouldNotBeNull().nickname shouldBe Nickname("Zoonza")
         }
 
         @Test

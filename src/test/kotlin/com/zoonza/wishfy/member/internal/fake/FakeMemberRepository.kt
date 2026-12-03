@@ -3,6 +3,7 @@ package com.zoonza.wishfy.member.internal.fake
 import com.zoonza.wishfy.member.internal.domain.LoginId
 import com.zoonza.wishfy.member.internal.domain.Member
 import com.zoonza.wishfy.member.internal.domain.MemberRepository
+import com.zoonza.wishfy.member.internal.domain.Nickname
 
 class FakeMemberRepository : MemberRepository {
     private val members = mutableMapOf<Long, Member>()
@@ -10,6 +11,9 @@ class FakeMemberRepository : MemberRepository {
 
     override fun existsByLoginId(loginId: LoginId): Boolean =
         members.values.any { it.loginId == loginId }
+
+    override fun existsByNickname(nickname: Nickname): Boolean =
+        members.values.any { it.nickname.value.equals(nickname.value, ignoreCase = true) }
 
     override fun save(member: Member): Member {
         val saved = if (member.id == 0L) member.withId(++sequence) else member

@@ -124,6 +124,21 @@ class JpaMemberRepositoryTest {
         }
 
         @Test
+        fun `닉네임이 이미 있는지 확인한다`() {
+            saveAndClear()
+
+            memberRepository.existsByNickname(Nickname("준자")) shouldBe true
+            memberRepository.existsByNickname(Nickname("다른사람")) shouldBe false
+        }
+
+        @Test
+        fun `닉네임 존재 여부는 대소문자를 구분하지 않는다`() {
+            saveAndClear(nickname = "Zoonza")
+
+            memberRepository.existsByNickname(Nickname("zoonza")) shouldBe true
+        }
+
+        @Test
         fun `변경한 닉네임이 저장된다`() {
             val saved = saveAndClear()
             val member = memberRepository.findById(saved.id).shouldNotBeNull()
@@ -141,6 +156,26 @@ class JpaMemberRepositoryTest {
 
             shouldThrow<DataIntegrityViolationException> {
                 memberRepository.save(MemberFixture.member(id = 0L, loginId = "zoonza", nickname = "다른사람"))
+                entityManager.flush()
+            }
+        }
+
+        @Test
+        fun `같은 닉네임으로는 두 번 저장할 수 없다`() {
+            saveAndClear()
+
+            shouldThrow<DataIntegrityViolationException> {
+                memberRepository.save(MemberFixture.member(id = 0L, loginId = "another", nickname = "준자"))
+                entityManager.flush()
+            }
+        }
+
+        @Test
+        fun `대소문자만 다른 닉네임으로는 저장할 수 없다`() {
+            saveAndClear(nickname = "Zoonza")
+
+            shouldThrow<DataIntegrityViolationException> {
+                memberRepository.save(MemberFixture.member(id = 0L, loginId = "another", nickname = "zoonza"))
                 entityManager.flush()
             }
         }
