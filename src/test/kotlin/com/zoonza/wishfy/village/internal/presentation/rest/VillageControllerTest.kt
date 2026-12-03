@@ -7,14 +7,19 @@ import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import com.zoonza.wishfy.village.internal.presentation.rest.dto.CreateVillageRequest
+import com.zoonza.wishfy.village.internal.presentation.rest.dto.UpdateVisibilityRequest
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.DisplayName
 import org.junit.jupiter.api.Nested
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.TestConfiguration
+import org.springframework.boot.test.system.CapturedOutput
+import org.springframework.boot.test.system.OutputCaptureExtension
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Import
@@ -24,13 +29,12 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.ResultActionsDsl
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import tools.jackson.databind.ObjectMapper
 
-/**
- * 컨트롤러의 요청 변환과 응답만 검증한다. 경로별 인증 규칙은 auth 모듈 책임이다 (PermitAllSecurityConfiguration).
- */
 @WebMvcTest(VillageController::class)
+@ExtendWith(OutputCaptureExtension::class)
 @Import(PermitAllSecurityConfiguration::class, VillageControllerTest.TestConfig::class)
 @ActiveProfiles("test")
 class VillageControllerTest {
@@ -58,6 +62,13 @@ class VillageControllerTest {
             content = objectMapper.writeValueAsString(CreateVillageRequest(name, visibility))
         }
 
+    private fun updateVisibility(villageId: Long, visibility: String, memberId: Long = 1L): ResultActionsDsl =
+        mockMvc.patch("/api/villages/$villageId/visibility") {
+            with(asMember(memberId))
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(UpdateVisibilityRequest(visibility))
+        }
+
     @Nested
     @DisplayName("마을 생성")
     inner class Create {
@@ -79,7 +90,7 @@ class VillageControllerTest {
         fun `마을 이름 형식이 틀리면 400을 응답한다`() {
             create(name = "행복 마을!").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("VILLAGE-006") }
+                jsonPath("$.code") { value("VILLAGE-003") }
             }
         }
 
@@ -92,11 +103,14 @@ class VillageControllerTest {
         }
 
         @Test
-        fun `공개 범위가 틀리면 400을 응답한다`() {
+        fun `공개 범위가 틀리면 400을 응답하고 원인은 응답이 아닌 로그에만 남긴다`(output: CapturedOutput) {
             create(visibility = "FRIENDS").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("VILLAGE-007") }
+                jsonPath("$.code") { value("COMMON-001") }
+                jsonPath("$.message") { value("요청 값이 올바르지 않습니다.") }
             }
+
+            output.out shouldContain "Invalid input: POST /api/villages - Unknown village visibility: FRIENDS"
         }
 
         @Test
@@ -114,6 +128,63 @@ class VillageControllerTest {
             create(memberId = 1L).andExpect {
                 status { isConflict() }
                 jsonPath("$.code") { value("VILLAGE-001") }
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("공개 범위 변경")
+    inner class UpdateVisibility {
+        @Test
+        fun `공개 범위를 변경하면 204를 응답하고 공개 범위가 바뀐다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+
+            updateVisibility(villageId = 1L, visibility = "PRIVATE", memberId = 1L).andExpect {
+                status { isNoContent() }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PRIVATE
+        }
+
+        @Test
+        fun `주인이 아니면 403을 응답하고 공개 범위가 바뀌지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+
+            updateVisibility(villageId = 1L, visibility = "PRIVATE", memberId = 2L).andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("VILLAGE-004") }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
+        }
+
+        @Test
+        fun `공개 범위가 틀리면 400을 응답하고 공개 범위가 바뀌지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+
+            updateVisibility(villageId = 1L, visibility = "FRIENDS").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("COMMON-001") }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
+        }
+
+        @Test
+        fun `공개 범위가 비어 있으면 400을 응답한다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L))
+
+            updateVisibility(villageId = 1L, visibility = " ").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("COMMON-001") }
+            }
+        }
+
+        @Test
+        fun `마을이 없으면 404를 응답한다`() {
+            updateVisibility(villageId = 999L, visibility = "PRIVATE").andExpect {
+                status { isNotFound() }
+                jsonPath("$.code") { value("VILLAGE-002") }
             }
         }
     }

@@ -1,6 +1,7 @@
 package com.zoonza.wishfy.member.internal.application
 
 import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.common.error.CommonErrorCode
 import com.zoonza.wishfy.member.internal.domain.LoginId
 import com.zoonza.wishfy.member.internal.domain.MemberErrorCode
 import com.zoonza.wishfy.member.internal.domain.Nickname
@@ -211,7 +212,7 @@ class MemberCommandServiceTest {
                 memberCommandService.updateNickname(updateNicknameCommand(memberId = 999L))
             }
 
-            exception.errorCode shouldBe MemberErrorCode.NOT_FOUND
+            exception.errorCode shouldBe CommonErrorCode.RELOGIN_REQUIRED
         }
 
         @Test
@@ -292,7 +293,7 @@ class MemberCommandServiceTest {
                 memberCommandService.updatePassword(updatePasswordCommand(memberId = 999L))
             }
 
-            exception.errorCode shouldBe MemberErrorCode.NOT_FOUND
+            exception.errorCode shouldBe CommonErrorCode.RELOGIN_REQUIRED
         }
     }
 }

@@ -1,6 +1,7 @@
 package com.zoonza.wishfy.village.internal.domain
 
 import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.common.error.CommonErrorCode
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.params.ParameterizedTest
@@ -19,6 +20,6 @@ class VillageVisibilityTest {
     @ValueSource(strings = ["", "public", "FRIENDS", " PUBLIC"])
     fun `정해진 공개 범위가 아니면 만들 수 없다`(value: String) {
         shouldThrow<BusinessException> { VillageVisibility.from(value) }
-            .errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_VISIBILITY
+            .errorCode shouldBe CommonErrorCode.INVALID_INPUT
     }
 }

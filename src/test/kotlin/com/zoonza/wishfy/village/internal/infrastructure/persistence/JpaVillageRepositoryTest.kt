@@ -110,5 +110,21 @@ class JpaVillageRepositoryTest {
             found.createdAt shouldBe now
             found.updatedAt shouldBe now
         }
+
+        @Test
+        fun `공개 범위를 변경하면 저장되고 수정 시각만 갱신된다`() {
+            val saved = saveAndClear(createVillage(ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+            clock.advanceSeconds(60)
+
+            villageRepository.findById(saved.id).shouldNotBeNull()
+                .changeVisibility(requesterId = 1L, visibility = VillageVisibility.PRIVATE)
+            entityManager.flush()
+            entityManager.clear()
+
+            val found = villageRepository.findById(saved.id).shouldNotBeNull()
+            found.visibility shouldBe VillageVisibility.PRIVATE
+            found.createdAt shouldBe now
+            found.updatedAt shouldBe now.plusSeconds(60)
+        }
     }
 }

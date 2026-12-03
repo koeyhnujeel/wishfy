@@ -1,6 +1,7 @@
 package com.zoonza.wishfy.member.internal.application
 
 import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.common.error.CommonErrorCode
 import com.zoonza.wishfy.member.internal.application.dto.RegisterMemberCommand
 import com.zoonza.wishfy.member.internal.application.dto.UpdateNicknameCommand
 import com.zoonza.wishfy.member.internal.application.dto.UpdatePasswordCommand
@@ -64,5 +65,5 @@ class MemberCommandService(
 
     private fun getMemberBy(memberId: Long): Member =
         memberRepository.findById(memberId)
-            ?: throw BusinessException(MemberErrorCode.NOT_FOUND)
+            ?: throw BusinessException(CommonErrorCode.RELOGIN_REQUIRED, "Member not found: $memberId")
 }

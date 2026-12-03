@@ -1,11 +1,13 @@
 package com.zoonza.wishfy.village.internal.application
 
 import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.common.error.CommonErrorCode
 import com.zoonza.wishfy.village.internal.domain.VillageErrorCode
 import com.zoonza.wishfy.village.internal.domain.VillageName
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
 import com.zoonza.wishfy.village.internal.fixture.CreateVillageCommandFixture.createVillageCommand
+import com.zoonza.wishfy.village.internal.fixture.UpdateVisibilityCommandFixture.updateVisibilityCommand
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -78,9 +80,57 @@ class VillageCommandServiceTest {
                 villageCommandService.create(createVillageCommand(visibility = "FRIENDS"))
             }
 
-            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_VISIBILITY
+            exception.errorCode shouldBe CommonErrorCode.INVALID_INPUT
 
             villageRepository.count() shouldBe 0
+        }
+    }
+
+    @Nested
+    @DisplayName("공개 범위 변경")
+    inner class UpdateVisibility {
+        @Test
+        fun `주인이 공개 범위를 변경하면 바뀐다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+
+            villageCommandService.updateVisibility(
+                updateVisibilityCommand(requesterId = 1L, villageId = 1L, visibility = "PRIVATE")
+            )
+
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PRIVATE
+        }
+
+        @Test
+        fun `주인이 아니면 공개 범위를 변경할 수 없다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.updateVisibility(updateVisibilityCommand(requesterId = 2L, villageId = 1L))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.NOT_OWNER
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
+        }
+
+        @Test
+        fun `존재하지 않는 마을의 공개 범위는 변경할 수 없다`() {
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.updateVisibility(updateVisibilityCommand(villageId = 999L))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.NOT_FOUND
+        }
+
+        @Test
+        fun `공개 범위가 올바르지 않으면 변경되지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.updateVisibility(updateVisibilityCommand(villageId = 1L, visibility = "FRIENDS"))
+            }
+
+            exception.errorCode shouldBe CommonErrorCode.INVALID_INPUT
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
         }
     }
 }

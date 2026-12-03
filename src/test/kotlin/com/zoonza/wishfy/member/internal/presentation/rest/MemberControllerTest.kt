@@ -106,15 +106,15 @@ class MemberControllerTest {
 
             register(loginId = "another").andExpect {
                 status { isConflict() }
-                jsonPath("$.code") { value("MEMBER-007") }
+                jsonPath("$.code") { value("MEMBER-006") }
             }
         }
 
         @ParameterizedTest
         @CsvSource(
-            "zz, password1234, 준자, MEMBER-004",
-            "zoonza, password, 준자, MEMBER-005",
-            "zoonza, password1234, 준자!, MEMBER-006",
+            "zz, password1234, 준자, MEMBER-003",
+            "zoonza, password, 준자, MEMBER-004",
+            "zoonza, password1234, 준자!, MEMBER-005",
         )
         fun `아이디 비밀번호 닉네임 형식이 틀리면 400과 필드별 에러 코드를 응답한다`(
             loginId: String,
@@ -170,7 +170,7 @@ class MemberControllerTest {
 
             updateNickname("준자!").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("MEMBER-006") }
+                jsonPath("$.code") { value("MEMBER-005") }
             }
         }
 
@@ -181,15 +181,16 @@ class MemberControllerTest {
 
             updateNickname("준자", memberId = 2L).andExpect {
                 status { isConflict() }
-                jsonPath("$.code") { value("MEMBER-007") }
+                jsonPath("$.code") { value("MEMBER-006") }
             }
         }
 
         @Test
-        fun `회원 정보가 없으면 404를 응답한다`() {
+        fun `토큰의 회원이 없으면 401을 응답한다`() {
             updateNickname("새닉네임", memberId = 999L).andExpect {
-                status { isNotFound() }
-                jsonPath("$.code") { value("MEMBER-002") }
+                status { isUnauthorized() }
+                jsonPath("$.code") { value("COMMON-002") }
+                jsonPath("$.message") { value("로그인 정보가 유효하지 않습니다. 다시 로그인해 주세요.") }
             }
         }
     }
@@ -217,7 +218,7 @@ class MemberControllerTest {
         fun `현재 비밀번호가 틀리면 400을 응답한다`() {
             updatePassword("wrongPassword1234", "newPassword1234").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("MEMBER-003") }
+                jsonPath("$.code") { value("MEMBER-002") }
             }
         }
 
@@ -225,7 +226,7 @@ class MemberControllerTest {
         fun `새 비밀번호 형식이 틀리면 400을 응답한다`() {
             updatePassword(currentPassword, "123456").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("MEMBER-005") }
+                jsonPath("$.code") { value("MEMBER-004") }
             }
         }
     }
