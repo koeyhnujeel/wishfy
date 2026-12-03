@@ -66,6 +66,7 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.LOGIN_ID_ALREADY_EXISTS
+            memberRepository.count() shouldBe 1
         }
 
         @Test
@@ -77,14 +78,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.LOGIN_ID_ALREADY_EXISTS
-        }
-
-        @Test
-        fun `아이디가 중복되면 회원이 저장되지 않는다`() {
-            memberRepository.save(member(loginId = "zoonza"))
-
-            shouldThrow<BusinessException> { memberCommandService.register(registerMemberCommand(loginId = "zoonza")) }
-
             memberRepository.count() shouldBe 1
         }
 
@@ -97,7 +90,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
-
             memberRepository.count() shouldBe 1
         }
 
@@ -110,7 +102,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
-
             memberRepository.count() shouldBe 1
         }
 
@@ -121,7 +112,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.INVALID_LOGIN_ID
-
             memberRepository.count() shouldBe 0
         }
 
@@ -132,7 +122,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
-
             memberRepository.count() shouldBe 0
         }
 
@@ -143,7 +132,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
-
             memberRepository.count() shouldBe 0
         }
     }
@@ -170,7 +158,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
-
             memberRepository.findById(2L).shouldNotBeNull().nickname shouldBe Nickname("다른사람")
         }
 
@@ -184,7 +171,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.NICKNAME_ALREADY_EXISTS
-
             memberRepository.findById(2L).shouldNotBeNull().nickname shouldBe Nickname("다른사람")
         }
 
@@ -224,7 +210,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.INVALID_NICKNAME
-
             memberRepository.findById(1L).shouldNotBeNull().nickname shouldBe Nickname("준자")
         }
     }
@@ -269,6 +254,8 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.CURRENT_PASSWORD_MISMATCH
+            val member = memberRepository.findById(1L).shouldNotBeNull()
+            passwordEncoder.matches("oldPassword1234", member.encodedPassword) shouldBe true
         }
 
         @Test
@@ -282,7 +269,6 @@ class MemberCommandServiceTest {
             }
 
             exception.errorCode shouldBe MemberErrorCode.INVALID_PASSWORD
-
             val member = memberRepository.findById(1L).shouldNotBeNull()
             passwordEncoder.matches("oldPassword1234", member.encodedPassword) shouldBe true
         }

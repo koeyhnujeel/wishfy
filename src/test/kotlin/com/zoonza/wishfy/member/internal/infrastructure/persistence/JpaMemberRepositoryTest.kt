@@ -6,7 +6,7 @@ import com.zoonza.wishfy.TestClockConfiguration
 import com.zoonza.wishfy.member.internal.domain.LoginId
 import com.zoonza.wishfy.member.internal.domain.MemberRole
 import com.zoonza.wishfy.member.internal.domain.Nickname
-import com.zoonza.wishfy.member.internal.fixture.MemberFixture
+import com.zoonza.wishfy.member.internal.fixture.MemberFixture.member
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
@@ -48,7 +48,7 @@ class JpaMemberRepositoryTest {
     }
 
     private fun saveAndClear(loginId: String = "zoonza", nickname: String = "준자") =
-        memberRepository.save(MemberFixture.member(id = 0L, loginId = loginId, nickname = nickname)).also {
+        memberRepository.save(member(id = 0L, loginId = loginId, nickname = nickname)).also {
             entityManager.flush()
             entityManager.clear()
         }
@@ -66,6 +66,78 @@ class JpaMemberRepositoryTest {
             found.nickname shouldBe Nickname("준자")
             found.encodedPassword shouldBe "encoded:password1234"
             found.role shouldBe MemberRole.MEMBER
+        }
+
+        @Test
+        fun `로그인 아이디로 회원을 조회한다`() {
+            val saved = saveAndClear()
+
+            memberRepository.findByLoginId(LoginId("zoonza")).shouldNotBeNull().id shouldBe saved.id
+            memberRepository.findByLoginId(LoginId("unknown")).shouldBeNull()
+        }
+
+        @Test
+        fun `로그인 아이디가 이미 있는지 확인한다`() {
+            saveAndClear()
+
+            memberRepository.existsByLoginId(LoginId("zoonza")) shouldBe true
+            memberRepository.existsByLoginId(LoginId("unknown")) shouldBe false
+        }
+
+        @Test
+        fun `닉네임이 이미 있는지 확인한다`() {
+            saveAndClear()
+
+            memberRepository.existsByNickname(Nickname("준자")) shouldBe true
+            memberRepository.existsByNickname(Nickname("다른사람")) shouldBe false
+        }
+
+        @Test
+        fun `닉네임 존재 여부는 대소문자를 구분하지 않는다`() {
+            saveAndClear(nickname = "Zoonza")
+
+            memberRepository.existsByNickname(Nickname("zoonza")) shouldBe true
+        }
+
+        @Test
+        fun `변경한 닉네임이 저장된다`() {
+            val saved = saveAndClear()
+
+            memberRepository.findById(saved.id).shouldNotBeNull().changeNickname(Nickname("새닉네임"))
+            entityManager.flush()
+            entityManager.clear()
+
+            memberRepository.findById(saved.id).shouldNotBeNull().nickname shouldBe Nickname("새닉네임")
+        }
+
+        @Test
+        fun `같은 로그인 아이디로는 두 번 저장할 수 없다`() {
+            saveAndClear()
+
+            shouldThrow<DataIntegrityViolationException> {
+                memberRepository.save(member(id = 0L, loginId = "zoonza", nickname = "다른사람"))
+                entityManager.flush()
+            }
+        }
+
+        @Test
+        fun `같은 닉네임으로는 두 번 저장할 수 없다`() {
+            saveAndClear()
+
+            shouldThrow<DataIntegrityViolationException> {
+                memberRepository.save(member(id = 0L, loginId = "another", nickname = "준자"))
+                entityManager.flush()
+            }
+        }
+
+        @Test
+        fun `대소문자만 다른 닉네임으로는 저장할 수 없다`() {
+            saveAndClear(nickname = "Zoonza")
+
+            shouldThrow<DataIntegrityViolationException> {
+                memberRepository.save(member(id = 0L, loginId = "another", nickname = "zoonza"))
+                entityManager.flush()
+            }
         }
     }
 
@@ -105,79 +177,6 @@ class JpaMemberRepositoryTest {
             entityManager.clear()
 
             memberRepository.findById(saved.id).shouldNotBeNull().updatedAt shouldBe now
-        }
-
-        @Test
-        fun `로그인 아이디로 회원을 조회한다`() {
-            val saved = saveAndClear()
-
-            memberRepository.findByLoginId(LoginId("zoonza"))?.id shouldBe saved.id
-            memberRepository.findByLoginId(LoginId("unknown")).shouldBeNull()
-        }
-
-        @Test
-        fun `로그인 아이디가 이미 있는지 확인한다`() {
-            saveAndClear()
-
-            memberRepository.existsByLoginId(LoginId("zoonza")) shouldBe true
-            memberRepository.existsByLoginId(LoginId("unknown")) shouldBe false
-        }
-
-        @Test
-        fun `닉네임이 이미 있는지 확인한다`() {
-            saveAndClear()
-
-            memberRepository.existsByNickname(Nickname("준자")) shouldBe true
-            memberRepository.existsByNickname(Nickname("다른사람")) shouldBe false
-        }
-
-        @Test
-        fun `닉네임 존재 여부는 대소문자를 구분하지 않는다`() {
-            saveAndClear(nickname = "Zoonza")
-
-            memberRepository.existsByNickname(Nickname("zoonza")) shouldBe true
-        }
-
-        @Test
-        fun `변경한 닉네임이 저장된다`() {
-            val saved = saveAndClear()
-            val member = memberRepository.findById(saved.id).shouldNotBeNull()
-
-            member.changeNickname(Nickname("새닉네임"))
-            entityManager.flush()
-            entityManager.clear()
-
-            memberRepository.findById(saved.id).shouldNotBeNull().nickname shouldBe Nickname("새닉네임")
-        }
-
-        @Test
-        fun `같은 로그인 아이디로는 두 번 저장할 수 없다`() {
-            saveAndClear()
-
-            shouldThrow<DataIntegrityViolationException> {
-                memberRepository.save(MemberFixture.member(id = 0L, loginId = "zoonza", nickname = "다른사람"))
-                entityManager.flush()
-            }
-        }
-
-        @Test
-        fun `같은 닉네임으로는 두 번 저장할 수 없다`() {
-            saveAndClear()
-
-            shouldThrow<DataIntegrityViolationException> {
-                memberRepository.save(MemberFixture.member(id = 0L, loginId = "another", nickname = "준자"))
-                entityManager.flush()
-            }
-        }
-
-        @Test
-        fun `대소문자만 다른 닉네임으로는 저장할 수 없다`() {
-            saveAndClear(nickname = "Zoonza")
-
-            shouldThrow<DataIntegrityViolationException> {
-                memberRepository.save(MemberFixture.member(id = 0L, loginId = "another", nickname = "zoonza"))
-                entityManager.flush()
-            }
         }
     }
 }

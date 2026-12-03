@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.post
 import tools.jackson.databind.ObjectMapper
 
 @WebMvcTest(AuthController::class)
-@Import(AuthWebTestConfiguration::class, AuthControllerTest.FakeAuthConfig::class)
+@Import(AuthWebTestConfiguration::class, AuthControllerTest.TestConfig::class)
 @ActiveProfiles("test")
 class AuthControllerTest {
 
@@ -67,7 +67,7 @@ class AuthControllerTest {
     @DisplayName("로그인")
     inner class Login {
         @Test
-        fun `로그인하면 액세스 토큰은 바디로, 리프레시 토큰은 HttpOnly 쿠키로 내려준다`() {
+        fun `로그인하면 200을 응답하고 액세스 토큰은 바디로, 리프레시 토큰은 HttpOnly 쿠키로 내려준다`() {
             val response = login()
                 .andExpect {
                     status { isOk() }
@@ -85,7 +85,7 @@ class AuthControllerTest {
         }
 
         @Test
-        fun `아이디나 비밀번호가 틀리면 401과 에러 코드를 응답한다`() {
+        fun `아이디나 비밀번호가 틀리면 401을 응답하고 리프레시 토큰 쿠키를 내려주지 않는다`() {
             login(password = "wrong-password").andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("AUTH-001") }
@@ -128,7 +128,7 @@ class AuthControllerTest {
     @DisplayName("재발급")
     inner class Reissue {
         @Test
-        fun `리프레시 토큰 쿠키로 새 액세스 토큰과 새 리프레시 토큰 쿠키를 발급받는다`() {
+        fun `리프레시 토큰 쿠키로 재발급하면 200을 응답하고 새 액세스 토큰과 새 리프레시 토큰 쿠키를 내려준다`() {
             val refreshToken = loginAndGetRefreshToken()
 
             val response = mockMvc.post("/api/auth/reissue") {
@@ -145,7 +145,7 @@ class AuthControllerTest {
         }
 
         @Test
-        fun `리프레시 토큰 쿠키가 없으면 재발급받을 수 없다`() {
+        fun `리프레시 토큰 쿠키가 없으면 401을 응답한다`() {
             mockMvc.post("/api/auth/reissue").andExpect {
                 status { isUnauthorized() }
                 jsonPath("$.code") { value("AUTH-002") }
@@ -153,7 +153,7 @@ class AuthControllerTest {
         }
 
         @Test
-        fun `유효하지 않은 리프레시 토큰으로는 재발급받을 수 없다`() {
+        fun `유효하지 않은 리프레시 토큰이면 401을 응답한다`() {
             mockMvc.post("/api/auth/reissue") {
                 cookie(Cookie(COOKIE_NAME, "unknown-token"))
             }.andExpect {
@@ -167,7 +167,7 @@ class AuthControllerTest {
     @DisplayName("로그아웃")
     inner class Logout {
         @Test
-        fun `로그아웃하면 리프레시 토큰을 폐기하고 쿠키를 만료시킨다`() {
+        fun `로그아웃하면 204를 응답하고 리프레시 토큰을 폐기하며 쿠키를 만료시킨다`() {
             val refreshToken = loginAndGetRefreshToken()
 
             val response = mockMvc.post("/api/auth/logout") {
@@ -181,7 +181,7 @@ class AuthControllerTest {
         }
 
         @Test
-        fun `액세스 토큰과 리프레시 토큰 쿠키가 없어도 로그아웃할 수 있다`() {
+        fun `액세스 토큰과 리프레시 토큰 쿠키가 없어도 로그아웃하면 204를 응답한다`() {
             mockMvc.post("/api/auth/logout").andExpect {
                 status { isNoContent() }
                 cookie { maxAge(COOKIE_NAME, 0) }
@@ -193,7 +193,7 @@ class AuthControllerTest {
     @DisplayName("공개 API에서 Authorization 헤더 무시")
     inner class PublicApiIgnoresAuthorizationHeader {
         @Test
-        fun `만료되거나 잘못된 액세스 토큰 헤더가 있어도 로그인할 수 있다`() {
+        fun `만료되거나 잘못된 액세스 토큰 헤더가 있어도 로그인하면 200을 응답한다`() {
             mockMvc.post("/api/auth/login") {
                 header(HttpHeaders.AUTHORIZATION, INVALID_BEARER)
                 contentType = MediaType.APPLICATION_JSON
@@ -204,7 +204,7 @@ class AuthControllerTest {
         }
 
         @Test
-        fun `만료되거나 잘못된 액세스 토큰 헤더가 있어도 재발급받을 수 있다`() {
+        fun `만료되거나 잘못된 액세스 토큰 헤더가 있어도 재발급하면 200을 응답한다`() {
             val refreshToken = loginAndGetRefreshToken()
 
             mockMvc.post("/api/auth/reissue") {
@@ -217,7 +217,7 @@ class AuthControllerTest {
         }
 
         @Test
-        fun `만료되거나 잘못된 액세스 토큰 헤더가 있어도 로그아웃할 수 있다`() {
+        fun `만료되거나 잘못된 액세스 토큰 헤더가 있어도 로그아웃하면 204를 응답한다`() {
             val refreshToken = loginAndGetRefreshToken()
 
             mockMvc.post("/api/auth/logout") {
@@ -232,7 +232,7 @@ class AuthControllerTest {
     }
 
     @TestConfiguration
-    class FakeAuthConfig {
+    class TestConfig {
         @Bean
         fun fakeMemberAuthenticator() = FakeMemberAuthenticator()
 
