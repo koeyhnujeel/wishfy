@@ -5,10 +5,14 @@ import jakarta.validation.constraints.NotBlank
 
 data class CreateVillageRequest(
     @field:NotBlank
-    val name: String
+    val name: String,
+
+    @field:NotBlank
+    val visibility: String
 ) {
     fun toCommand(ownerId: Long): CreateVillageCommand = CreateVillageCommand(
         ownerId = ownerId,
-        villageName = name
+        villageName = name,
+        visibility = visibility
     )
 }

@@ -1,7 +1,7 @@
 package com.zoonza.wishfy.village.internal.domain
 
 interface VillageRepository {
-    fun countByOwnerId(ownerId: Long): Long
+    fun existsByOwnerId(ownerId: Long): Boolean
 
     fun save(village: Village): Village
 

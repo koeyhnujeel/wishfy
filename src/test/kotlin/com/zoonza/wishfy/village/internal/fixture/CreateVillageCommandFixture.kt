@@ -6,8 +6,10 @@ object CreateVillageCommandFixture {
     fun createVillageCommand(
         ownerId: Long = 1L,
         villageName: String = "행복마을",
+        visibility: String = "PUBLIC",
     ): CreateVillageCommand = CreateVillageCommand(
         ownerId = ownerId,
         villageName = villageName,
+        visibility = visibility,
     )
 }
