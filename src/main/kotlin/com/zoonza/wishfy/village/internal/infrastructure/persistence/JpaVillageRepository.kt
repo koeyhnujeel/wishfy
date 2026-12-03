@@ -21,4 +21,8 @@ class JpaVillageRepository(
     override fun findById(id: Long): Village? {
         return jpaRepository.findByIdOrNull(id)
     }
+
+    override fun findByOwnerId(ownerId: Long): Village? {
+        return jpaRepository.findByOwnerId(ownerId)
+    }
 }

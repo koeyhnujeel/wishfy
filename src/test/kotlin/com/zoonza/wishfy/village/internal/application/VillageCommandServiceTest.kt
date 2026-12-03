@@ -7,6 +7,7 @@ import com.zoonza.wishfy.village.internal.domain.VillageName
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
 import com.zoonza.wishfy.village.internal.fixture.CreateVillageCommandFixture.createVillageCommand
+import com.zoonza.wishfy.village.internal.fixture.UpdateVillageNameCommandFixture.updateVillageNameCommand
 import com.zoonza.wishfy.village.internal.fixture.UpdateVisibilityCommandFixture.updateVisibilityCommand
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import io.kotest.assertions.throwables.shouldThrow
@@ -70,7 +71,6 @@ class VillageCommandServiceTest {
             }
 
             exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
-
             villageRepository.count() shouldBe 0
         }
 
@@ -81,8 +81,55 @@ class VillageCommandServiceTest {
             }
 
             exception.errorCode shouldBe CommonErrorCode.INVALID_INPUT
-
             villageRepository.count() shouldBe 0
+        }
+    }
+
+    @Nested
+    @DisplayName("이름 변경")
+    inner class UpdateName {
+        @Test
+        fun `주인이 이름을 변경하면 바뀐다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, name = "행복마을"))
+
+            villageCommandService.updateName(
+                updateVillageNameCommand(requesterId = 1L, villageId = 1L, villageName = "새마을")
+            )
+
+            villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("새마을")
+        }
+
+        @Test
+        fun `주인이 아니면 이름을 변경할 수 없다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, name = "행복마을"))
+
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.updateName(updateVillageNameCommand(requesterId = 2L, villageId = 1L))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.NOT_OWNER
+            villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("행복마을")
+        }
+
+        @Test
+        fun `존재하지 않는 마을의 이름은 변경할 수 없다`() {
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.updateName(updateVillageNameCommand(villageId = 999L))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.NOT_FOUND
+        }
+
+        @Test
+        fun `이름 형식이 올바르지 않으면 이름이 변경되지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, name = "행복마을"))
+
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.updateName(updateVillageNameCommand(villageId = 1L, villageName = "새 마을!"))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
+            villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("행복마을")
         }
     }
 
@@ -122,7 +169,7 @@ class VillageCommandServiceTest {
         }
 
         @Test
-        fun `공개 범위가 올바르지 않으면 변경되지 않는다`() {
+        fun `공개 범위가 올바르지 않으면 공개 범위가 변경되지 않는다`() {
             villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
 
             val exception = shouldThrow<BusinessException> {

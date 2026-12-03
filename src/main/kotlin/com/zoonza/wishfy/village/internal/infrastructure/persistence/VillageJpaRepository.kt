@@ -5,4 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository
 
 interface VillageJpaRepository : JpaRepository<Village, Long> {
     fun existsByOwnerId(ownerId: Long): Boolean
+
+    fun findByOwnerId(ownerId: Long): Village?
 }

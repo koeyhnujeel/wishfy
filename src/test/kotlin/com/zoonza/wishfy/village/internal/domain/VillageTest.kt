@@ -42,6 +42,31 @@ class VillageTest {
     }
 
     @Nested
+    @DisplayName("이름 변경")
+    inner class ChangeName {
+        @Test
+        fun `주인이 이름을 변경하면 바뀐다`() {
+            val village = village(ownerId = 1L, name = "행복마을")
+
+            village.changeName(requesterId = 1L, villageName = VillageName("새마을"))
+
+            village.villageName shouldBe VillageName("새마을")
+        }
+
+        @Test
+        fun `주인이 아니면 이름을 변경할 수 없고 이름이 그대로 유지된다`() {
+            val village = village(ownerId = 1L, name = "행복마을")
+
+            val exception = shouldThrow<BusinessException> {
+                village.changeName(requesterId = 2L, villageName = VillageName("새마을"))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.NOT_OWNER
+            village.villageName shouldBe VillageName("행복마을")
+        }
+    }
+
+    @Nested
     @DisplayName("공개 범위 변경")
     inner class ChangeVisibility {
         @Test

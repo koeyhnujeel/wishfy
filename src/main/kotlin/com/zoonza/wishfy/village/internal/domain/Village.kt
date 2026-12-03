@@ -38,6 +38,12 @@ class Village(
     lateinit var updatedAt: Instant
         protected set
 
+    fun changeName(requesterId: Long, villageName: VillageName) {
+        requireOwner(requesterId)
+
+        this.villageName = villageName
+    }
+
     fun changeVisibility(requesterId: Long, visibility: VillageVisibility) {
         requireOwner(requesterId)
 

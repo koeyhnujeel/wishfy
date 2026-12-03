@@ -2,11 +2,13 @@ package com.zoonza.wishfy.village.internal.presentation.rest
 
 import com.zoonza.wishfy.PermitAllSecurityConfiguration
 import com.zoonza.wishfy.village.internal.application.VillageCommandService
+import com.zoonza.wishfy.village.internal.application.VillageQueryService
 import com.zoonza.wishfy.village.internal.domain.VillageName
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import com.zoonza.wishfy.village.internal.presentation.rest.dto.CreateVillageRequest
+import com.zoonza.wishfy.village.internal.presentation.rest.dto.UpdateVillageNameRequest
 import com.zoonza.wishfy.village.internal.presentation.rest.dto.UpdateVisibilityRequest
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -27,10 +29,8 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.MediaType
 import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt
 import org.springframework.test.context.ActiveProfiles
-import org.springframework.test.web.servlet.MockMvc
-import org.springframework.test.web.servlet.ResultActionsDsl
-import org.springframework.test.web.servlet.patch
-import org.springframework.test.web.servlet.post
+import org.springframework.test.json.JsonCompareMode
+import org.springframework.test.web.servlet.*
 import tools.jackson.databind.ObjectMapper
 
 @WebMvcTest(VillageController::class)
@@ -62,6 +62,18 @@ class VillageControllerTest {
             content = objectMapper.writeValueAsString(CreateVillageRequest(name, visibility))
         }
 
+    private fun findMyVillage(memberId: Long = 1L): ResultActionsDsl =
+        mockMvc.get("/api/villages/me") {
+            with(asMember(memberId))
+        }
+
+    private fun updateName(villageId: Long, name: String, memberId: Long = 1L): ResultActionsDsl =
+        mockMvc.patch("/api/villages/$villageId/name") {
+            with(asMember(memberId))
+            contentType = MediaType.APPLICATION_JSON
+            content = objectMapper.writeValueAsString(UpdateVillageNameRequest(name))
+        }
+
     private fun updateVisibility(villageId: Long, visibility: String, memberId: Long = 1L): ResultActionsDsl =
         mockMvc.patch("/api/villages/$villageId/visibility") {
             with(asMember(memberId))
@@ -87,47 +99,143 @@ class VillageControllerTest {
         }
 
         @Test
-        fun `마을 이름 형식이 틀리면 400을 응답한다`() {
+        fun `마을 이름 형식이 틀리면 400을 응답하고 마을이 만들어지지 않는다`() {
             create(name = "행복 마을!").andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("VILLAGE-003") }
             }
+
+            villageRepository.count() shouldBe 0
         }
 
         @Test
-        fun `마을 이름이 비어 있으면 400을 응답한다`() {
+        fun `마을 이름이 비어 있으면 400을 응답하고 마을이 만들어지지 않는다`() {
             create(name = " ").andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("COMMON-001") }
             }
+
+            villageRepository.count() shouldBe 0
         }
 
         @Test
-        fun `공개 범위가 틀리면 400을 응답하고 원인은 응답이 아닌 로그에만 남긴다`(output: CapturedOutput) {
+        fun `공개 범위가 틀리면 400을 응답하고 마을이 만들어지지 않으며 원인은 로그에만 남긴다`(output: CapturedOutput) {
             create(visibility = "FRIENDS").andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("COMMON-001") }
                 jsonPath("$.message") { value("요청 값이 올바르지 않습니다.") }
             }
 
+            villageRepository.count() shouldBe 0
             output.out shouldContain "Invalid input: POST /api/villages - Unknown village visibility: FRIENDS"
         }
 
         @Test
-        fun `공개 범위가 비어 있으면 400을 응답한다`() {
+        fun `공개 범위가 비어 있으면 400을 응답하고 마을이 만들어지지 않는다`() {
             create(visibility = " ").andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("COMMON-001") }
             }
+
+            villageRepository.count() shouldBe 0
         }
 
         @Test
-        fun `이미 마을을 가진 회원이 더 만들면 409를 응답한다`() {
+        fun `이미 마을을 가진 회원이 더 만들면 409를 응답하고 마을이 추가되지 않는다`() {
             villageRepository.save(village(id = 1L, ownerId = 1L))
 
             create(memberId = 1L).andExpect {
                 status { isConflict() }
                 jsonPath("$.code") { value("VILLAGE-001") }
+            }
+
+            villageRepository.count() shouldBe 1
+        }
+    }
+
+    @Nested
+    @DisplayName("내 마을 조회")
+    inner class FindMyVillage {
+        @Test
+        fun `내 마을이 있으면 200과 마을 정보를 응답한다`() {
+            villageRepository.save(
+                village(id = 1L, ownerId = 1L, name = "행복마을", visibility = VillageVisibility.FRIENDS_ONLY)
+            )
+
+            findMyVillage(memberId = 1L).andExpect {
+                status { isOk() }
+                jsonPath("$.village.villageId") { value(1) }
+                jsonPath("$.village.name") { value("행복마을") }
+                jsonPath("$.village.visibility") { value("FRIENDS_ONLY") }
+            }
+        }
+
+        @Test
+        fun `마을이 없으면 200과 village null을 응답한다`() {
+            villageRepository.save(village(id = 1L, ownerId = 2L))
+
+            findMyVillage(memberId = 1L).andExpect {
+                status { isOk() }
+                content { json("""{"village": null}""", JsonCompareMode.STRICT) }
+            }
+        }
+    }
+
+    @Nested
+    @DisplayName("이름 변경")
+    inner class UpdateName {
+        @Test
+        fun `이름을 변경하면 204를 응답하고 이름이 바뀐다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, name = "행복마을"))
+
+            updateName(villageId = 1L, name = "새마을", memberId = 1L).andExpect {
+                status { isNoContent() }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("새마을")
+        }
+
+        @Test
+        fun `주인이 아니면 403을 응답하고 이름이 바뀌지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, name = "행복마을"))
+
+            updateName(villageId = 1L, name = "새마을", memberId = 2L).andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("VILLAGE-004") }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("행복마을")
+        }
+
+        @Test
+        fun `이름 형식이 틀리면 400을 응답하고 이름이 바뀌지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, name = "행복마을"))
+
+            updateName(villageId = 1L, name = "새 마을!").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("VILLAGE-003") }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("행복마을")
+        }
+
+        @Test
+        fun `이름이 비어 있으면 400을 응답하고 이름이 바뀌지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, name = "행복마을"))
+
+            updateName(villageId = 1L, name = " ").andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("COMMON-001") }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("행복마을")
+        }
+
+        @Test
+        fun `마을이 없으면 404를 응답한다`() {
+            updateName(villageId = 999L, name = "새마을").andExpect {
+                status { isNotFound() }
+                jsonPath("$.code") { value("VILLAGE-002") }
             }
         }
     }
@@ -171,13 +279,15 @@ class VillageControllerTest {
         }
 
         @Test
-        fun `공개 범위가 비어 있으면 400을 응답한다`() {
-            villageRepository.save(village(id = 1L, ownerId = 1L))
+        fun `공개 범위가 비어 있으면 400을 응답하고 공개 범위가 바뀌지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, visibility = VillageVisibility.PUBLIC))
 
             updateVisibility(villageId = 1L, visibility = " ").andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("COMMON-001") }
             }
+
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
         }
 
         @Test
@@ -196,5 +306,8 @@ class VillageControllerTest {
 
         @Bean
         fun villageCommandService(villageRepository: FakeVillageRepository) = VillageCommandService(villageRepository)
+
+        @Bean
+        fun villageQueryService(villageRepository: FakeVillageRepository) = VillageQueryService(villageRepository)
     }
 }

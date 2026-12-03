@@ -7,6 +7,7 @@ import com.zoonza.wishfy.village.internal.domain.Village
 import com.zoonza.wishfy.village.internal.domain.VillageName
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
@@ -89,6 +90,38 @@ class JpaVillageRepositoryTest {
         }
 
         @Test
+        fun `회원의 마을을 조회한다`() {
+            val saved = saveAndClear(createVillage(ownerId = 1L))
+
+            villageRepository.findByOwnerId(1L).shouldNotBeNull().id shouldBe saved.id
+            villageRepository.findByOwnerId(2L).shouldBeNull()
+        }
+
+        @Test
+        fun `변경한 이름이 저장된다`() {
+            val saved = saveAndClear(createVillage(ownerId = 1L, name = "행복마을"))
+
+            villageRepository.findById(saved.id).shouldNotBeNull()
+                .changeName(requesterId = 1L, villageName = VillageName("새마을"))
+            entityManager.flush()
+            entityManager.clear()
+
+            villageRepository.findById(saved.id).shouldNotBeNull().villageName shouldBe VillageName("새마을")
+        }
+
+        @Test
+        fun `변경한 공개 범위가 저장된다`() {
+            val saved = saveAndClear(createVillage(ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+
+            villageRepository.findById(saved.id).shouldNotBeNull()
+                .changeVisibility(requesterId = 1L, visibility = VillageVisibility.PRIVATE)
+            entityManager.flush()
+            entityManager.clear()
+
+            villageRepository.findById(saved.id).shouldNotBeNull().visibility shouldBe VillageVisibility.PRIVATE
+        }
+
+        @Test
         fun `한 회원의 마을은 두 개 저장할 수 없다`() {
             saveAndClear(createVillage(ownerId = 1L, name = "첫번째마을"))
 
@@ -112,8 +145,8 @@ class JpaVillageRepositoryTest {
         }
 
         @Test
-        fun `공개 범위를 변경하면 저장되고 수정 시각만 갱신된다`() {
-            val saved = saveAndClear(createVillage(ownerId = 1L, visibility = VillageVisibility.PUBLIC))
+        fun `수정하면 수정 시각만 갱신되고 생성 시각은 그대로다`() {
+            val saved = saveAndClear(createVillage(ownerId = 1L))
             clock.advanceSeconds(60)
 
             villageRepository.findById(saved.id).shouldNotBeNull()
@@ -122,9 +155,20 @@ class JpaVillageRepositoryTest {
             entityManager.clear()
 
             val found = villageRepository.findById(saved.id).shouldNotBeNull()
-            found.visibility shouldBe VillageVisibility.PRIVATE
             found.createdAt shouldBe now
             found.updatedAt shouldBe now.plusSeconds(60)
+        }
+
+        @Test
+        fun `변경 사항이 없으면 수정 시각이 갱신되지 않는다`() {
+            val saved = saveAndClear()
+            clock.advanceSeconds(60)
+
+            villageRepository.findById(saved.id).shouldNotBeNull()
+            entityManager.flush()
+            entityManager.clear()
+
+            villageRepository.findById(saved.id).shouldNotBeNull().updatedAt shouldBe now
         }
     }
 }

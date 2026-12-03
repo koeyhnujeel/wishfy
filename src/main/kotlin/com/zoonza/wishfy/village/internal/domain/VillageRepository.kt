@@ -6,4 +6,6 @@ interface VillageRepository {
     fun save(village: Village): Village
 
     fun findById(id: Long): Village?
+
+    fun findByOwnerId(ownerId: Long): Village?
 }

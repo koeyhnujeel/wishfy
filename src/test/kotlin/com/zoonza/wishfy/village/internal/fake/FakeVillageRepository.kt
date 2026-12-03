@@ -19,6 +19,9 @@ class FakeVillageRepository : VillageRepository {
 
     override fun findById(id: Long): Village? = villages[id]
 
+    override fun findByOwnerId(ownerId: Long): Village? =
+        villages.values.find { it.ownerId == ownerId }
+
     fun count(): Int = villages.size
 
     fun clear() {

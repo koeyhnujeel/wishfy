@@ -2,6 +2,7 @@ package com.zoonza.wishfy.village.internal.application
 
 import com.zoonza.wishfy.common.error.BusinessException
 import com.zoonza.wishfy.village.internal.application.dto.CreateVillageCommand
+import com.zoonza.wishfy.village.internal.application.dto.UpdateVillageNameCommand
 import com.zoonza.wishfy.village.internal.application.dto.UpdateVisibilityCommand
 import com.zoonza.wishfy.village.internal.application.port.`in`.VillageCommandUseCase
 import com.zoonza.wishfy.village.internal.domain.*
@@ -27,12 +28,22 @@ class VillageCommandService(
     }
 
     @Transactional
+    override fun updateName(command: UpdateVillageNameCommand) {
+        val villageName = VillageName(command.villageName)
+        val village = getVillageBy(command.villageId)
+
+        village.changeName(command.requesterId, villageName)
+    }
+
+    @Transactional
     override fun updateVisibility(command: UpdateVisibilityCommand) {
         val visibility = VillageVisibility.from(command.visibility)
-
-        val village = villageRepository.findById(command.villageId)
-            ?: throw BusinessException(VillageErrorCode.NOT_FOUND)
+        val village = getVillageBy(command.villageId)
 
         village.changeVisibility(command.requesterId, visibility)
     }
+
+    private fun getVillageBy(villageId: Long): Village =
+        villageRepository.findById(villageId)
+            ?: throw BusinessException(VillageErrorCode.NOT_FOUND)
 }
