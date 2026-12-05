@@ -77,12 +77,12 @@ class VillageCommandServiceTest {
         }
 
         @Test
-        fun `마을 이름 형식이 올바르지 않으면 마을을 생성할 수 없다`() {
+        fun `마을 이름에 특수문자가 있으면 마을을 생성할 수 없다`() {
             val exception = shouldThrow<BusinessException> {
                 villageCommandService.create(createVillageCommand(villageName = "행복 마을!"))
             }
 
-            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
+            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME_CHARACTER
             villageRepository.count() shouldBe 0
         }
 
@@ -143,12 +143,12 @@ class VillageCommandServiceTest {
         }
 
         @Test
-        fun `마을 이름 형식이 올바르지 않으면 공식 마을을 생성할 수 없다`() {
+        fun `마을 이름에 특수문자가 있으면 공식 마을을 생성할 수 없다`() {
             val exception = shouldThrow<BusinessException> {
                 villageCommandService.createOfficial(createOfficialVillageCommand(villageName = "공식 마을!"))
             }
 
-            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
+            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME_CHARACTER
             villageRepository.count() shouldBe 0
         }
     }
@@ -196,7 +196,7 @@ class VillageCommandServiceTest {
                 villageCommandService.updateName(updateVillageNameCommand(villageId = 1L, villageName = "새 마을!"))
             }
 
-            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
+            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME_CHARACTER
             villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("행복마을")
         }
     }

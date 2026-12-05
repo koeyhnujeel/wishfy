@@ -103,7 +103,7 @@ class VillageControllerTest {
         fun `마을 이름 형식이 틀리면 400을 응답하고 마을이 만들어지지 않는다`() {
             create(name = "행복 마을!").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("VILLAGE-003") }
+                jsonPath("$.code") { value("VILLAGE-007") }
             }
 
             villageRepository.count() shouldBe 0
@@ -214,7 +214,7 @@ class VillageControllerTest {
 
             updateName(villageId = 1L, name = "새 마을!").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("VILLAGE-003") }
+                jsonPath("$.code") { value("VILLAGE-007") }
             }
 
             villageRepository.findById(1L).shouldNotBeNull().villageName shouldBe VillageName("행복마을")

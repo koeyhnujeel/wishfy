@@ -110,7 +110,7 @@ class AdminVillageControllerTest {
         fun `마을 이름 형식이 틀리면 400을 응답하고 마을이 만들어지지 않는다`() {
             createOfficial(name = "공식 마을!").andExpect {
                 status { isBadRequest() }
-                jsonPath("$.code") { value("VILLAGE-003") }
+                jsonPath("$.code") { value("VILLAGE-007") }
             }
 
             villageRepository.count() shouldBe 0
