@@ -2,17 +2,21 @@ package com.zoonza.wishfy.village.internal.application
 
 import com.zoonza.wishfy.common.error.BusinessException
 import com.zoonza.wishfy.common.error.CommonErrorCode
+import com.zoonza.wishfy.village.event.VillageCreated
 import com.zoonza.wishfy.village.internal.domain.VillageErrorCode
 import com.zoonza.wishfy.village.internal.domain.VillageName
 import com.zoonza.wishfy.village.internal.domain.VillageType
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
+import com.zoonza.wishfy.village.internal.fake.RecordingEventPublisher
 import com.zoonza.wishfy.village.internal.fixture.CreateOfficialVillageCommandFixture.createOfficialVillageCommand
 import com.zoonza.wishfy.village.internal.fixture.CreateVillageCommandFixture.createVillageCommand
 import com.zoonza.wishfy.village.internal.fixture.UpdateVillageNameCommandFixture.updateVillageNameCommand
 import com.zoonza.wishfy.village.internal.fixture.UpdateVisibilityCommandFixture.updateVisibilityCommand
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
@@ -23,12 +27,14 @@ import org.junit.jupiter.api.Test
 
 class VillageCommandServiceTest {
     private lateinit var villageRepository: FakeVillageRepository
+    private lateinit var eventPublisher: RecordingEventPublisher
     private lateinit var villageCommandService: VillageCommandService
 
     @BeforeEach
     fun setUp() {
         villageRepository = FakeVillageRepository()
-        villageCommandService = VillageCommandService(villageRepository)
+        eventPublisher = RecordingEventPublisher()
+        villageCommandService = VillageCommandService(villageRepository, eventPublisher)
     }
 
     @Nested
@@ -47,6 +53,13 @@ class VillageCommandServiceTest {
         }
 
         @Test
+        fun `마을을 생성하면 마을 생성 이벤트를 발행한다`() {
+            val villageId = villageCommandService.create(createVillageCommand(ownerId = 1L))
+
+            eventPublisher.events shouldContainExactly listOf(VillageCreated(villageId))
+        }
+
+        @Test
         fun `이미 마을을 가진 회원은 마을을 더 생성할 수 없다`() {
             villageRepository.save(village(id = 1L, ownerId = 1L))
 
@@ -56,6 +69,7 @@ class VillageCommandServiceTest {
 
             exception.errorCode shouldBe VillageErrorCode.ALREADY_OWNS_VILLAGE
             villageRepository.count() shouldBe 1
+            eventPublisher.events.shouldBeEmpty()
         }
 
         @Test
@@ -84,6 +98,7 @@ class VillageCommandServiceTest {
 
             exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME_CHARACTER
             villageRepository.count() shouldBe 0
+            eventPublisher.events.shouldBeEmpty()
         }
 
         @Test
@@ -94,6 +109,7 @@ class VillageCommandServiceTest {
 
             exception.errorCode shouldBe CommonErrorCode.INVALID_INPUT
             villageRepository.count() shouldBe 0
+            eventPublisher.events.shouldBeEmpty()
         }
     }
 
@@ -115,6 +131,13 @@ class VillageCommandServiceTest {
         }
 
         @Test
+        fun `공식 마을을 생성하면 마을 생성 이벤트를 발행한다`() {
+            val villageId = villageCommandService.createOfficial(createOfficialVillageCommand(operatorId = 99L))
+
+            eventPublisher.events shouldContainExactly listOf(VillageCreated(villageId))
+        }
+
+        @Test
         fun `운영 계정은 공식 마을을 여러 개 생성할 수 있다`() {
             villageCommandService.createOfficial(createOfficialVillageCommand(operatorId = 99L, villageName = "공식마을하나"))
             villageCommandService.createOfficial(createOfficialVillageCommand(operatorId = 99L, villageName = "공식마을둘"))
@@ -130,6 +153,7 @@ class VillageCommandServiceTest {
 
             exception.errorCode shouldBe VillageErrorCode.INVALID_OFFICIAL_VILLAGE_VISIBILITY
             villageRepository.count() shouldBe 0
+            eventPublisher.events.shouldBeEmpty()
         }
 
         @Test
@@ -140,6 +164,7 @@ class VillageCommandServiceTest {
 
             exception.errorCode shouldBe CommonErrorCode.INVALID_INPUT
             villageRepository.count() shouldBe 0
+            eventPublisher.events.shouldBeEmpty()
         }
 
         @Test
@@ -150,6 +175,7 @@ class VillageCommandServiceTest {
 
             exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME_CHARACTER
             villageRepository.count() shouldBe 0
+            eventPublisher.events.shouldBeEmpty()
         }
     }
 

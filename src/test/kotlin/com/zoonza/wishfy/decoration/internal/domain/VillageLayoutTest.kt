@@ -26,11 +26,11 @@ class VillageLayoutTest {
     @DisplayName("빈 배치 생성")
     inner class CreateEmpty {
         @Test
-        fun `빈 배치를 만들면 마을 id와 지도 크기를 가지고 오브젝트는 없다`() {
-            val layout = VillageLayout.createEmpty(villageId = 1L, mapSize = MapSize(22, 18))
+        fun `빈 배치를 만들면 마을 id와 정해진 지도 크기를 가지고 오브젝트는 없다`() {
+            val layout = VillageLayout.createEmpty(villageId = 1L)
 
             layout.villageId shouldBe 1L
-            layout.mapSize shouldBe MapSize(22, 18)
+            layout.mapSize shouldBe VillageLayout.MAP_SIZE
             layout.objects.shouldBeEmpty()
         }
     }

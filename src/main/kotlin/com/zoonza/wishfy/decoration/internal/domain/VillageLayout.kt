@@ -83,8 +83,9 @@ class VillageLayout(
 
     companion object {
         private const val EMPTY = -1
+        val MAP_SIZE = MapSize(100, 100)
 
-        fun createEmpty(villageId: Long, mapSize: MapSize): VillageLayout =
-            VillageLayout(villageId = villageId, mapSize = mapSize)
+        fun createEmpty(villageId: Long): VillageLayout =
+            VillageLayout(villageId = villageId, mapSize = MAP_SIZE)
     }
 }

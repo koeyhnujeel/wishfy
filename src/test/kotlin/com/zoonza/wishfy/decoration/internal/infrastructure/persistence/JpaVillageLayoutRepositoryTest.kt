@@ -3,7 +3,6 @@ package com.zoonza.wishfy.decoration.internal.infrastructure.persistence
 import com.zoonza.wishfy.MySqlContainerConfiguration
 import com.zoonza.wishfy.TestClock
 import com.zoonza.wishfy.TestClockConfiguration
-import com.zoonza.wishfy.decoration.internal.domain.MapSize
 import com.zoonza.wishfy.decoration.internal.domain.Rotation
 import com.zoonza.wishfy.decoration.internal.domain.VillageLayout
 import com.zoonza.wishfy.decoration.internal.fixture.ItemFixture.BENCH
@@ -12,7 +11,6 @@ import com.zoonza.wishfy.decoration.internal.fixture.ItemFixture.SNOWMAN
 import com.zoonza.wishfy.decoration.internal.fixture.ItemFixture.STREET_LAMP
 import com.zoonza.wishfy.decoration.internal.fixture.ItemFixture.TOWNHOUSE
 import com.zoonza.wishfy.decoration.internal.fixture.PlacedObjectFixture.placedObject
-import com.zoonza.wishfy.decoration.internal.fixture.VillageLayoutFixture
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
@@ -64,14 +62,12 @@ class JpaVillageLayoutRepositoryTest {
         entityManager.clear()
     }
 
-    /** 운영 지도 크기(22 x 18)의 빈 배치 */
-    private fun villageLayout(villageId: Long = 1L): VillageLayout =
-        VillageLayoutFixture.villageLayout(villageId = villageId, width = 22, height = 18)
+    private fun villageLayout(villageId: Long = 1L): VillageLayout = VillageLayout.createEmpty(villageId)
 
     private val objects = listOf(
         placedObject(item = TOWNHOUSE, x = 0, y = 0),
         placedObject(item = BENCH, x = 5, y = 8, rotation = Rotation.DEG_90),
-        placedObject(item = STREET_LAMP, x = 21, y = 17),
+        placedObject(item = STREET_LAMP, x = VillageLayout.MAP_SIZE.width - 1, y = VillageLayout.MAP_SIZE.height - 1),
     )
 
     @Nested
@@ -83,7 +79,7 @@ class JpaVillageLayoutRepositoryTest {
 
             saved.id shouldNotBe 0L
             val found = layoutRepository.findByVillageId(7L).shouldNotBeNull()
-            found.mapSize shouldBe MapSize(22, 18)
+            found.mapSize shouldBe VillageLayout.MAP_SIZE
             found.objects.shouldBeEmpty()
         }
 
