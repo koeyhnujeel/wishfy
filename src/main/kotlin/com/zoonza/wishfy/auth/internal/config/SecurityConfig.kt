@@ -38,6 +38,7 @@ class SecurityConfig(
 
             authorizeHttpRequests {
                 authorize(PUBLIC_ENDPOINTS, permitAll)
+                authorize(ADMIN_ENDPOINTS, hasRole(ADMIN_ROLE))
                 authorize(anyRequest, authenticated)
             }
 
@@ -79,6 +80,9 @@ class SecurityConfig(
                 matcher.matcher(HttpMethod.POST, "/api/auth/logout"),
             )
         }
+
+        private const val ADMIN_ENDPOINTS = "/api/admin/**"
+        private const val ADMIN_ROLE = "ADMIN"
 
         private const val ROLE_CLAIM = "role"
         private const val ROLE_PREFIX = "ROLE_"

@@ -5,6 +5,7 @@ import com.zoonza.wishfy.TestClock
 import com.zoonza.wishfy.TestClockConfiguration
 import com.zoonza.wishfy.village.internal.domain.Village
 import com.zoonza.wishfy.village.internal.domain.VillageName
+import com.zoonza.wishfy.village.internal.domain.VillageType
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.matchers.nulls.shouldBeNull
@@ -52,6 +53,9 @@ class JpaVillageRepositoryTest {
         visibility: VillageVisibility = VillageVisibility.PUBLIC,
     ): Village = Village.create(ownerId, VillageName(name), visibility)
 
+    private fun createOfficialVillage(ownerId: Long = 99L, name: String = "공식마을"): Village =
+        Village.createOfficial(ownerId, VillageName(name), VillageVisibility.PUBLIC)
+
     private fun saveAndClear(village: Village = createVillage()): Village =
         villageRepository.save(village).also {
             entityManager.flush()
@@ -82,19 +86,38 @@ class JpaVillageRepositoryTest {
         }
 
         @Test
-        fun `회원이 마을을 가지고 있는지 확인한다`() {
+        fun `회원이 개인 마을을 가지고 있는지 확인한다`() {
             saveAndClear(createVillage(ownerId = 1L))
+            saveAndClear(createOfficialVillage(ownerId = 99L))
 
-            villageRepository.existsByOwnerId(1L) shouldBe true
-            villageRepository.existsByOwnerId(2L) shouldBe false
+            villageRepository.existsByPersonalOwnerId(1L) shouldBe true
+            villageRepository.existsByPersonalOwnerId(2L) shouldBe false
+            villageRepository.existsByPersonalOwnerId(99L) shouldBe false
         }
 
         @Test
-        fun `회원의 마을을 조회한다`() {
+        fun `회원의 개인 마을을 조회한다`() {
             val saved = saveAndClear(createVillage(ownerId = 1L))
+            saveAndClear(createOfficialVillage(ownerId = 1L, name = "공식마을하나"))
+            saveAndClear(createOfficialVillage(ownerId = 1L, name = "공식마을둘"))
 
-            villageRepository.findByOwnerId(1L).shouldNotBeNull().id shouldBe saved.id
-            villageRepository.findByOwnerId(2L).shouldBeNull()
+            villageRepository.findByPersonalOwnerId(1L).shouldNotBeNull().id shouldBe saved.id
+            villageRepository.findByPersonalOwnerId(2L).shouldBeNull()
+        }
+
+        @Test
+        fun `마을 종류와 개인 마을 주인 id가 저장된다`() {
+            val personal = saveAndClear(createVillage(ownerId = 1L))
+            val official = saveAndClear(createOfficialVillage(ownerId = 99L))
+
+            villageRepository.findById(personal.id).shouldNotBeNull().let {
+                it.type shouldBe VillageType.PERSONAL
+                it.personalOwnerId shouldBe 1L
+            }
+            villageRepository.findById(official.id).shouldNotBeNull().let {
+                it.type shouldBe VillageType.OFFICIAL
+                it.personalOwnerId.shouldBeNull()
+            }
         }
 
         @Test
@@ -129,6 +152,15 @@ class JpaVillageRepositoryTest {
                 villageRepository.save(createVillage(ownerId = 1L, name = "두번째마을"))
                 entityManager.flush()
             }
+        }
+
+        @Test
+        fun `운영 계정은 공식 마을을 여러 개 저장할 수 있다`() {
+            val first = saveAndClear(createOfficialVillage(ownerId = 99L, name = "공식마을하나"))
+            val second = saveAndClear(createOfficialVillage(ownerId = 99L, name = "공식마을둘"))
+
+            villageRepository.findById(first.id).shouldNotBeNull().ownerId shouldBe 99L
+            villageRepository.findById(second.id).shouldNotBeNull().ownerId shouldBe 99L
         }
     }
 

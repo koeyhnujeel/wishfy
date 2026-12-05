@@ -13,5 +13,5 @@ class VillageQueryService(
 ) : VillageQueryUseCase {
 
     override fun findMyVillage(ownerId: Long): MyVillageResult? =
-        villageRepository.findByOwnerId(ownerId)?.let(MyVillageResult::from)
+        villageRepository.findByPersonalOwnerId(ownerId)?.let(MyVillageResult::from)
 }

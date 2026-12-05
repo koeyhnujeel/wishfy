@@ -4,13 +4,16 @@ import com.zoonza.wishfy.common.error.BusinessException
 import com.zoonza.wishfy.common.error.CommonErrorCode
 import com.zoonza.wishfy.village.internal.domain.VillageErrorCode
 import com.zoonza.wishfy.village.internal.domain.VillageName
+import com.zoonza.wishfy.village.internal.domain.VillageType
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
+import com.zoonza.wishfy.village.internal.fixture.CreateOfficialVillageCommandFixture.createOfficialVillageCommand
 import com.zoonza.wishfy.village.internal.fixture.CreateVillageCommandFixture.createVillageCommand
 import com.zoonza.wishfy.village.internal.fixture.UpdateVillageNameCommandFixture.updateVillageNameCommand
 import com.zoonza.wishfy.village.internal.fixture.UpdateVisibilityCommandFixture.updateVisibilityCommand
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
 import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.shouldBe
 import org.junit.jupiter.api.BeforeEach
@@ -65,6 +68,15 @@ class VillageCommandServiceTest {
         }
 
         @Test
+        fun `공식 마을은 회원당 마을 하나 제한에 포함되지 않는다`() {
+            villageRepository.save(village(id = 1L, ownerId = 1L, type = VillageType.OFFICIAL))
+
+            villageCommandService.create(createVillageCommand(ownerId = 1L))
+
+            villageRepository.count() shouldBe 2
+        }
+
+        @Test
         fun `마을 이름 형식이 올바르지 않으면 마을을 생성할 수 없다`() {
             val exception = shouldThrow<BusinessException> {
                 villageCommandService.create(createVillageCommand(villageName = "행복 마을!"))
@@ -81,6 +93,62 @@ class VillageCommandServiceTest {
             }
 
             exception.errorCode shouldBe CommonErrorCode.INVALID_INPUT
+            villageRepository.count() shouldBe 0
+        }
+    }
+
+    @Nested
+    @DisplayName("공식 마을 생성")
+    inner class CreateOfficial {
+        @Test
+        fun `공식 마을을 생성하면 운영 계정이 주인인 공식 마을이 저장되고 마을 id를 돌려준다`() {
+            val villageId = villageCommandService.createOfficial(
+                createOfficialVillageCommand(operatorId = 99L, villageName = "공식마을", visibility = "PRIVATE")
+            )
+
+            val village = villageRepository.findById(villageId).shouldNotBeNull()
+            village.ownerId shouldBe 99L
+            village.type shouldBe VillageType.OFFICIAL
+            village.personalOwnerId.shouldBeNull()
+            village.villageName shouldBe VillageName("공식마을")
+            village.visibility shouldBe VillageVisibility.PRIVATE
+        }
+
+        @Test
+        fun `운영 계정은 공식 마을을 여러 개 생성할 수 있다`() {
+            villageCommandService.createOfficial(createOfficialVillageCommand(operatorId = 99L, villageName = "공식마을하나"))
+            villageCommandService.createOfficial(createOfficialVillageCommand(operatorId = 99L, villageName = "공식마을둘"))
+
+            villageRepository.count() shouldBe 2
+        }
+
+        @Test
+        fun `친구 공개 공식 마을은 생성할 수 없다`() {
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.createOfficial(createOfficialVillageCommand(visibility = "FRIENDS_ONLY"))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.INVALID_OFFICIAL_VILLAGE_VISIBILITY
+            villageRepository.count() shouldBe 0
+        }
+
+        @Test
+        fun `공개 범위가 올바르지 않으면 공식 마을을 생성할 수 없다`() {
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.createOfficial(createOfficialVillageCommand(visibility = "FRIENDS"))
+            }
+
+            exception.errorCode shouldBe CommonErrorCode.INVALID_INPUT
+            villageRepository.count() shouldBe 0
+        }
+
+        @Test
+        fun `마을 이름 형식이 올바르지 않으면 공식 마을을 생성할 수 없다`() {
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.createOfficial(createOfficialVillageCommand(villageName = "공식 마을!"))
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.INVALID_VILLAGE_NAME
             villageRepository.count() shouldBe 0
         }
     }
@@ -166,6 +234,22 @@ class VillageCommandServiceTest {
             }
 
             exception.errorCode shouldBe VillageErrorCode.NOT_FOUND
+        }
+
+        @Test
+        fun `공식 마을은 친구 공개로 변경할 수 없다`() {
+            villageRepository.save(
+                village(id = 1L, ownerId = 99L, visibility = VillageVisibility.PUBLIC, type = VillageType.OFFICIAL)
+            )
+
+            val exception = shouldThrow<BusinessException> {
+                villageCommandService.updateVisibility(
+                    updateVisibilityCommand(requesterId = 99L, villageId = 1L, visibility = "FRIENDS_ONLY")
+                )
+            }
+
+            exception.errorCode shouldBe VillageErrorCode.INVALID_OFFICIAL_VILLAGE_VISIBILITY
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
         }
 
         @Test

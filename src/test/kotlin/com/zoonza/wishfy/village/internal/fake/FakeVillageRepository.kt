@@ -7,8 +7,8 @@ class FakeVillageRepository : VillageRepository {
     private val villages = mutableMapOf<Long, Village>()
     private var sequence = 0L
 
-    override fun existsByOwnerId(ownerId: Long): Boolean =
-        villages.values.any { it.ownerId == ownerId }
+    override fun existsByPersonalOwnerId(ownerId: Long): Boolean =
+        villages.values.any { it.personalOwnerId == ownerId }
 
     override fun save(village: Village): Village {
         val saved = if (village.id == 0L) village.withId(++sequence) else village
@@ -19,8 +19,8 @@ class FakeVillageRepository : VillageRepository {
 
     override fun findById(id: Long): Village? = villages[id]
 
-    override fun findByOwnerId(ownerId: Long): Village? =
-        villages.values.find { it.ownerId == ownerId }
+    override fun findByPersonalOwnerId(ownerId: Long): Village? =
+        villages.values.find { it.personalOwnerId == ownerId }
 
     fun count(): Int = villages.size
 
@@ -32,7 +32,9 @@ class FakeVillageRepository : VillageRepository {
     private fun Village.withId(id: Long): Village = Village(
         id = id,
         ownerId = ownerId,
+        personalOwnerId = personalOwnerId,
         villageName = villageName,
+        type = type,
         visibility = visibility,
     )
 }

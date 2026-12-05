@@ -10,8 +10,8 @@ class JpaVillageRepository(
     private val jpaRepository: VillageJpaRepository
 ) : VillageRepository {
 
-    override fun existsByOwnerId(ownerId: Long): Boolean {
-        return jpaRepository.existsByOwnerId(ownerId)
+    override fun existsByPersonalOwnerId(ownerId: Long): Boolean {
+        return jpaRepository.existsByPersonalOwnerId(ownerId)
     }
 
     override fun save(village: Village): Village {
@@ -22,7 +22,7 @@ class JpaVillageRepository(
         return jpaRepository.findByIdOrNull(id)
     }
 
-    override fun findByOwnerId(ownerId: Long): Village? {
-        return jpaRepository.findByOwnerId(ownerId)
+    override fun findByPersonalOwnerId(ownerId: Long): Village? {
+        return jpaRepository.findByPersonalOwnerId(ownerId)
     }
 }

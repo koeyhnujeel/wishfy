@@ -134,6 +134,37 @@ class SecurityExceptionHandlingTest {
         }
     }
 
+    @Nested
+    @DisplayName("운영자 API (/api/admin)")
+    inner class AdminApi {
+        @Test
+        fun `ADMIN 역할의 액세스 토큰으로 호출하면 통과한다`() {
+            mockMvc.post(ADMIN_PATH) {
+                header(HttpHeaders.AUTHORIZATION, "Bearer ${accessToken(role = "ADMIN")}")
+            }.andExpect {
+                status { isOk() }
+            }
+        }
+
+        @Test
+        fun `일반 회원의 액세스 토큰으로 호출하면 403과 에러 코드를 응답한다`() {
+            mockMvc.post(ADMIN_PATH) {
+                header(HttpHeaders.AUTHORIZATION, "Bearer ${accessToken(role = "MEMBER")}")
+            }.andExpect {
+                status { isForbidden() }
+                jsonPath("$.code") { value("AUTH-004") }
+            }
+        }
+
+        @Test
+        fun `액세스 토큰 없이 호출하면 401과 에러 코드를 응답한다`() {
+            mockMvc.post(ADMIN_PATH).andExpect {
+                status { isUnauthorized() }
+                jsonPath("$.code") { value("AUTH-003") }
+            }
+        }
+    }
+
     // 테스트 전용 컨트롤러가 다른 테스트의 컴포넌트 스캔에 잡히지 않도록 @TestComponent를 붙인다.
     @TestComponent
     @RestController
@@ -151,11 +182,15 @@ class SecurityExceptionHandlingTest {
         @PostMapping(PUBLIC_PATH)
         fun publicEndpoint(@CurrentMemberId memberId: Long): Long = memberId
 
+        @PostMapping(ADMIN_PATH)
+        fun adminEndpoint(): String = "ok"
+
         @GetMapping("/test/access-denied")
         fun accessDenied(): String = throw AccessDeniedException("denied")
     }
 
     companion object {
         private const val PUBLIC_PATH = "/api/auth/logout"
+        private const val ADMIN_PATH = "/api/admin/test"
     }
 }

@@ -1,6 +1,7 @@
 package com.zoonza.wishfy.village.internal.application
 
 import com.zoonza.wishfy.common.error.BusinessException
+import com.zoonza.wishfy.village.internal.application.dto.CreateOfficialVillageCommand
 import com.zoonza.wishfy.village.internal.application.dto.CreateVillageCommand
 import com.zoonza.wishfy.village.internal.application.dto.UpdateVillageNameCommand
 import com.zoonza.wishfy.village.internal.application.dto.UpdateVisibilityCommand
@@ -18,11 +19,20 @@ class VillageCommandService(
         val villageName = VillageName(command.villageName)
         val visibility = VillageVisibility.from(command.visibility)
 
-        if (villageRepository.existsByOwnerId(command.ownerId)) {
+        if (villageRepository.existsByPersonalOwnerId(command.ownerId)) {
             throw BusinessException(VillageErrorCode.ALREADY_OWNS_VILLAGE)
         }
 
         val village = Village.create(command.ownerId, villageName, visibility)
+
+        return villageRepository.save(village).id
+    }
+
+    override fun createOfficial(command: CreateOfficialVillageCommand): Long {
+        val villageName = VillageName(command.villageName)
+        val visibility = VillageVisibility.from(command.visibility)
+
+        val village = Village.createOfficial(command.operatorId, villageName, visibility)
 
         return villageRepository.save(village).id
     }

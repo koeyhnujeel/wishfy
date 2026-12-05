@@ -11,7 +11,7 @@ import java.time.Instant
 @EntityListeners(AuditingEntityListener::class)
 @Table(
     name = "villages",
-    uniqueConstraints = [UniqueConstraint(name = "uk_villages_owner_id", columnNames = ["owner_id"])]
+    uniqueConstraints = [UniqueConstraint(name = "uk_villages_personal_owner_id", columnNames = ["personal_owner_id"])]
 )
 class Village(
     @Id
@@ -21,8 +21,15 @@ class Village(
     @Column(nullable = false)
     val ownerId: Long,
 
+    @Column(nullable = true)
+    val personalOwnerId: Long?,
+
     @Embedded
     var villageName: VillageName,
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    val type: VillageType,
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
@@ -46,6 +53,7 @@ class Village(
 
     fun changeVisibility(requesterId: Long, visibility: VillageVisibility) {
         requireOwner(requesterId)
+        requireAllowedVisibility(type, visibility)
 
         this.visibility = visibility
     }
@@ -59,10 +67,30 @@ class Village(
     }
 
     companion object {
+        fun createOfficial(ownerId: Long, villageName: VillageName, visibility: VillageVisibility): Village {
+            requireAllowedVisibility(VillageType.OFFICIAL, visibility)
+
+            return Village(
+                ownerId = ownerId,
+                personalOwnerId = null,
+                villageName = villageName,
+                type = VillageType.OFFICIAL,
+                visibility = visibility,
+            )
+        }
+
         fun create(ownerId: Long, villageName: VillageName, visibility: VillageVisibility): Village = Village(
             ownerId = ownerId,
+            personalOwnerId = ownerId,
             villageName = villageName,
+            type = VillageType.PERSONAL,
             visibility = visibility,
         )
+
+        private fun requireAllowedVisibility(type: VillageType, visibility: VillageVisibility) {
+            if (!type.allows(visibility)) {
+                throw BusinessException(VillageErrorCode.INVALID_OFFICIAL_VILLAGE_VISIBILITY)
+            }
+        }
     }
 }

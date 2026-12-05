@@ -4,6 +4,7 @@ import com.zoonza.wishfy.PermitAllSecurityConfiguration
 import com.zoonza.wishfy.village.internal.application.VillageCommandService
 import com.zoonza.wishfy.village.internal.application.VillageQueryService
 import com.zoonza.wishfy.village.internal.domain.VillageName
+import com.zoonza.wishfy.village.internal.domain.VillageType
 import com.zoonza.wishfy.village.internal.domain.VillageVisibility
 import com.zoonza.wishfy.village.internal.fake.FakeVillageRepository
 import com.zoonza.wishfy.village.internal.fixture.VillageFixture.village
@@ -273,6 +274,20 @@ class VillageControllerTest {
             updateVisibility(villageId = 1L, visibility = "FRIENDS").andExpect {
                 status { isBadRequest() }
                 jsonPath("$.code") { value("COMMON-001") }
+            }
+
+            villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
+        }
+
+        @Test
+        fun `공식 마을을 친구 공개로 바꾸면 400을 응답하고 공개 범위가 바뀌지 않는다`() {
+            villageRepository.save(
+                village(id = 1L, ownerId = 99L, visibility = VillageVisibility.PUBLIC, type = VillageType.OFFICIAL)
+            )
+
+            updateVisibility(villageId = 1L, visibility = "FRIENDS_ONLY", memberId = 99L).andExpect {
+                status { isBadRequest() }
+                jsonPath("$.code") { value("VILLAGE-005") }
             }
 
             villageRepository.findById(1L).shouldNotBeNull().visibility shouldBe VillageVisibility.PUBLIC
